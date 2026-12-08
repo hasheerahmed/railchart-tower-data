@@ -1,0 +1,10 @@
+data/
+output/
+.env
+__pycache__/
+*.db
+*.db.gz
+*.csv
+*.csv.gz
+.supabase/
+.venv/

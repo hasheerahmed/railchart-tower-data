@@ -1,0 +1,55 @@
+name: Build offline tower atlas
+on:
+  schedule:
+    - cron: '45 2 * * *' # 08:15 IST; scheduled starts can be delayed.
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: tower-atlas
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests
+      - name: Fetch licensed inputs and private aggregates
+        env:
+          TOWER_SOURCE_URL_1: ${{ secrets.TOWER_SOURCE_URL_1 }}
+          TOWER_SOURCE_URL_2: ${{ secrets.TOWER_SOURCE_URL_2 }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python pipeline/fetch.py
+      - name: Build 20 km railway corridor database
+        env:
+          SOURCE_NAME: ${{ vars.TOWER_SOURCE_NAME }}
+          SOURCE_LICENSE: ${{ vars.TOWER_SOURCE_LICENSE }}
+        run: |
+          python - <<'PY'
+          import json,os,subprocess,sys
+          files=json.load(open('data/inputs.json'))
+          command=[sys.executable,'pipeline/build.py','--geometry','data/railways.geojson','--coverage','data/coverage.json','--radius-km','20','--source-name',os.environ.get('SOURCE_NAME') or 'RailChart verified aggregates','--source-license',os.environ.get('SOURCE_LICENSE') or 'RailChart-opt-in-aggregates']
+          for path in files:command+=['--csv',path]
+          if files and not os.environ.get('SOURCE_LICENSE'):raise SystemExit('Set the verified source licence before publishing third-party data.')
+          subprocess.run(command,check=True)
+          PY
+      - name: Publish immutable version, then update discovery pointer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(python -c "import json;print(json.load(open('output/manifest.json'))['version'])")
+          TAG="atlas-$VERSION"
+          gh release create "$TAG" output/towers.db.gz output/manifest.json --title "Tower atlas $VERSION" --notes "20 km railway corridor; approximate cell records and qualified coverage. See DATA-LICENSES.md."
+          python - "$TAG" "$GITHUB_REPOSITORY" <<'PY'
+          import json,sys
+          path='output/manifest.json';data=json.load(open(path));data['downloadUrl']='https://github.com/'+sys.argv[2]+'/releases/download/'+sys.argv[1]+'/towers.db.gz';json.dump(data,open('output/latest.json','w'),indent=2)
+          PY
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title 'Latest tower atlas' --notes 'Discovery pointer. Database files use immutable versioned releases.'
+          gh release upload latest output/latest.json --clobber
+      # Raw observations, tokens and downloaded source files are never uploaded as Actions artifacts.
