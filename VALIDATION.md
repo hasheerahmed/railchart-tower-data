@@ -1,0 +1,10 @@
+# Hosted collector validation — 10 December 2026
+
+- Python unit suite: 23 passing tests covering the builder, manual collectors and hosted worker. Hosted tests exercise shared credit accounting, early 429/JSON quota errors, invalid-key failover, invalid-request stop, retry delays and parking, duplicate pages, paginated resume, completed-area reuse, secret/private-table rejection and checkpoint corruption without replacement of usable state.
+- GitHub Actions workflow: checked with actionlint 1.7.12. Download verified against the publisher's release checksum file.
+- Actual precomputed 10 km queue: 484,607 unique geographic rectangles, with 6,455 prioritised around 12629 Yesvantpur–Pune. It uses a 500 m planning safety buffer and 3.61 km² equal-area grid; the atlas uses the actual 10 km cutoff. These counts differ from earlier approximate planning figures because the grid is slightly smaller and includes a sampling safety margin.
+- Real public bootstrap: restores through checksum, compressed-size, decompression-size, schema, table allowlist and SQLite integrity checks. It retains 1,596 previously downloaded canonical cell records and the previous 678 request-credit timestamps. The real OpenCellID token was checked for absence from the prepared checkpoint, including its uncompressed SQLite bytes.
+- Actual hosted-style atlas build using the supplied national geometry and those real records: 1,596 cells, 0 crowd aggregates, 10 km cutoff, compressed size 3,127,657 bytes. Observation age remains unknown (`sourceLastSeen=0`); no simulated records are included.
+- No new OpenCellID calls, local scheduled task or background collector was started to prepare this change.
+
+GitHub account/repository setup, actual hosted workflow execution and app-feed configuration remain to be completed after the separate repository exists. A locally passing workflow check cannot verify GitHub permissions, the stored repository secret or hosted network access. Real SIM/route coverage remains a phone field test.

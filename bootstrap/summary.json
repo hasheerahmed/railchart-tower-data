@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "state": "ready",
+  "areas": {
+    "pending": 484607
+  },
+  "totalAreas": 484607,
+  "priorityAreas": 6455,
+  "uniqueCells": 1596,
+  "reservedCreditsLast24h": 678,
+  "remainingCredits": 322,
+  "resumeAfter": null,
+  "corridorKm": 10,
+  "coverageComplete": false,
+  "observationAge": "Unknown when provider timestamps are absent",
+  "checkedAt": 1796854487.1331868,
+  "lastSuccessfulRequest": 0.0
+}

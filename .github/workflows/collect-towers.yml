@@ -1,0 +1,85 @@
+name: Collect railway cell data
+on:
+  schedule:
+    - cron: '23 * * * *' # Hourly, UTC. Independent of the owner's laptop.
+  workflow_dispatch:
+    inputs:
+      initialise:
+        description: 'FIRST RUN ONLY: initialise from the supplied safe bootstrap'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: tower-atlas
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OPENCELLID_API_KEY: ${{ secrets.OPENCELLID_API_KEY }}
+      OPENCELLID_API_KEYS_JSON: ${{ secrets.OPENCELLID_API_KEYS_JSON }}
+      RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests
+      - name: Restore durable state (never reset on a failed download)
+        env:
+          INITIALISE: ${{ inputs.initialise }}
+        run: |
+          if [ "$INITIALISE" = 'true' ]; then
+            python -m pipeline.hosted restore --initialise
+          else
+            python -m pipeline.hosted restore
+          fi
+      - name: Validate credentials and reserve at most 80 shared credits
+        run: |
+          python -c 'from pipeline.automate import keys; keys()'
+          python -m pipeline.automate reserve --run-id "$RUN_ID" --count 80
+      - name: Persist reservation BEFORE contacting OpenCellID
+        id: reserved
+        run: python -m pipeline.hosted checkpoint --phase reserved
+      - name: Collect due pages with retries and quota cooldowns
+        id: worker
+        run: python -m pipeline.automate work --run-id "$RUN_ID"
+      - name: Save progress even if collection failed
+        if: always() && steps.reserved.outcome == 'success'
+        id: saved
+        run: python -m pipeline.hosted checkpoint --phase finished
+      - name: Build a validated 10 km offline atlas once daily
+        if: steps.saved.outcome == 'success'
+        id: atlas
+        run: |
+          # Reserve/collect checkpoints are hourly. Expensive app atlas rebuilds are daily.
+          if [ "$(date -u +%H)" = '03' ] || [ "$GITHUB_EVENT_NAME" = 'workflow_dispatch' ]; then
+            python -m pipeline.automate export
+            python pipeline/build.py --geometry data/railways.geojson --csv data/opencellid-india.csv.gz --radius-km 10 --source-name 'OpenCellID railway corridor collection (partial)' --source-license CC-BY-SA-4.0
+            python -m pipeline.hosted publish
+          fi
+      - name: Record a daily public progress summary
+        if: always() && steps.saved.outcome == 'success'
+        run: |
+          # A real daily progress commit keeps repository activity visible. No raw records or secrets.
+          python - <<'PY'
+          import datetime,json,pathlib
+          value=json.load(open('output/status.json'))
+          value.pop('checkedAt',None)
+          value['day']=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+          target=pathlib.Path('progress.json')
+          old=json.loads(target.read_text()) if target.exists() else {}
+          if old.get('day')!=value['day']: target.write_text(json.dumps(value,indent=2)+'\n')
+          PY
+          if ! git diff --quiet -- progress.json || [ -n "$(git ls-files --others --exclude-standard progress.json)" ]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add progress.json
+            git commit -m 'Update daily tower collection progress'
+            git push origin HEAD:"$GITHUB_REF_NAME"
+          fi

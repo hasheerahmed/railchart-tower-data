@@ -2,13 +2,19 @@
 
 This directory is a standalone Git repository. The Android app lives in `D:/railchart-mobile`; the website is not used as the tower-data repository. No cloud resources or live deployments have been created by these files.
 
+## Start here: automatic GitHub collection
+
+**[GitHub setup instructions](SETUP-GITHUB.md)** describe the prepared hourly collector, checkpoint recovery, quota cooldowns and daily app database. It runs on GitHub while the owner's laptop is off. Hosting still needs a new separate repository and an Actions secret; this checkout alone does not activate it. Supabase is **not required** for this collector.
+
+The hosted workflow is `.github/workflows/collect-towers.yml`. It replaces the previous seed-only daily workflow. Collection prioritises 12629 Yesvantpur–Pune and then the supplied national geometry, within **10 km on each side**. Initial licensed records, geometry and the precomputed search queue are in `bootstrap`; credentials and private phone observations are excluded. Source provenance is in [DATA-LICENSES.md](DATA-LICENSES.md). The historical/manual setup notes below describe earlier components; follow SETUP-GITHUB.md for the current automatic collector.
+
 ## Current data limitation
 
 **Indian MCC 404/405 bulk exports are missing from OpenCellID's current downloads.** The provider's community response confirms India exports are unavailable, although individual API lookups exist. Do not buy a plan or guess a download URL. The April 2023 Kaggle mirror has `Unknown` licence metadata and is not configured, downloaded or bundled. A public redistribution source must have verified permission.
 
 The pipeline supports licensed CSV/CSV.gz input and qualified opt-in crowd coverage. It intentionally fails if neither exists, retaining the last published release. A daily rebuild is not evidence that its input measurements are fresh. Manifest fields distinguish build time and newest source observation. Before a usable source has been collected, no production starter can be bundled. This checkout now has a real but limited India API pilot in ignored local output, documented below; it is not nationwide coverage.
 
-## Accounts needed, in order
+## Optional future crowdsourcing accounts (not needed for API collection)
 
 1. Create an **empty public GitHub repository** called `railchart-tower-data`. Do not use `railchart.in`. The app source can remain in its own separate repository. Send only the repository URL to the coding assistant; no password or token is needed in chat.
 2. At `https://supabase.com/dashboard`, create a **Free** project dedicated to tower contributions. Choose an available nearby region and retain its database password privately. Send only the project URL. Supabase free quotas are finite.
@@ -55,7 +61,7 @@ Local builder/geometry tests, app inference/privacy tests and Android compilatio
 
 ## OpenCellID API collector (bounded route-area bootstrap)
 
-`pipeline/opencellid.py` collects complete mobile cell identifiers and coarse positions from the documented area API. The key belongs only in ignored `.env` (`OPENCELLID_API_KEY=...`) or a server secret; it is never included in SQLite, manifests, APK assets or logs. No actual India response has been verified until an account key is supplied and a query succeeds.
+`pipeline/opencellid.py` collects complete mobile cell identifiers and coarse positions from the documented area API. The key belongs only in ignored `.env` (`OPENCELLID_API_KEY=...`) or a server secret; it is never included in SQLite, manifests, APK assets or logs. India responses have now been verified; the results and their limitations are documented below.
 
 For one explicit small Bengaluru test:
 
@@ -63,7 +69,7 @@ For one explicit small Bengaluru test:
 python pipeline/opencellid.py --bbox 12.936295120,77.573901943,12.939876457,77.579266361
 ```
 
-This defaults to one request. `--max-pages` permits at most 20 per explicit run, with pagination checkpoints, identity deduplication and a conservative local rolling 1,000-request/24-hour ledger per key. Provider refusal/timeout stops without automatic retries. Provider account use from other machines also consumes its allowance; no key rotation bypass is used. Only boxes smaller than 3.9 km² are accepted. This is a gradual, selected-area bootstrap, not an unlimited daily all-India crawler.
+This manual command defaults to one request. `--max-pages` permits at most 20 per explicit run, with pagination checkpoints, identity deduplication and a conservative local rolling 1,000-request/24-hour ledger shared across keys. Provider refusal/timeout stops this manual command without automatic retries. The new hosted worker adds durable retries and cooldowns; do not run manual collectors alongside it against the same account. Provider account use elsewhere also consumes its allowance. Only boxes smaller than 3.9 km² are accepted. This is gradual collection, not an unlimited daily all-India crawler.
 
 Output `data/opencellid-india.csv.gz` feeds the existing builder directly:
 

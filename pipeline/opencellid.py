@@ -1,5 +1,6 @@
 """Bounded, licensed OpenCellID area collection. API key stays on this computer/server."""
 import argparse,csv,gzip,hashlib,json,math,os,sqlite3,threading,time,urllib.error,urllib.parse,urllib.request
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from contextlib import closing
 
@@ -8,6 +9,21 @@ BUDGET_LOCK=threading.Lock()
 HEADER=['radio','mcc','net','area','cell','unit','lon','lat','range','samples','changeable','created','updated','averageSignal']
 
 class CollectionError(Exception):pass
+
+class ProviderError(CollectionError):
+    """Only fixed, safe diagnostics: provider messages can contain credentials."""
+    def __init__(self,kind,status=0,retry_after=0):
+        self.kind=kind;self.status=status;self.retry_after=retry_after
+        super().__init__('OpenCellID '+kind+' response (HTTP '+str(status)+').')
+
+def retry_seconds(headers,now):
+    value=(headers or {}).get('Retry-After','')
+    try:
+        seconds=float(value)
+        return max(0,seconds) if math.isfinite(seconds) else 0
+    except (ValueError,TypeError):
+        try:return max(0,parsedate_to_datetime(value).timestamp()-now)
+        except (ValueError,TypeError,OverflowError):return 0
 
 class SameProvider(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,url):
@@ -50,6 +66,11 @@ def reserve_request(folder,key,now):
 
 def request_page(key,bbox,offset,folder,opener=None,now=None,radio=None):
     reserve_request(folder,key,time.time() if now is None else now)
+    return fetch_page(key,bbox,offset,opener,now,radio)
+
+def fetch_page(key,bbox,offset,opener=None,now=None,radio=None):
+    """Transport only. The hosted worker durably reserves credits before using it."""
+    now=time.time() if now is None else now
     parameters={'key':key,'BBOX':bbox,'limit':50,'offset':offset,'format':'json'}
     if radio:parameters['radio']=radio
     query=urllib.parse.urlencode(parameters)
@@ -57,16 +78,18 @@ def request_page(key,bbox,offset,folder,opener=None,now=None,radio=None):
     try:
         with (opener or urllib.request.build_opener(SameProvider())).open(request,timeout=25) as response:
             body=response.read(2000001)
-            if len(body)>2000000:raise CollectionError('The provider response exceeded its size budget.')
+            if len(body)>2000000:raise ProviderError('invalid',200)
         data=json.loads(body)
     except urllib.error.HTTPError as error:
-        raise CollectionError('OpenCellID returned HTTP '+str(error.code)+'. No automatic retry was made.') from None
+        kind='quota' if error.code==429 else 'auth' if error.code in (401,403) else 'invalid' if error.code in (400,404,422) else 'temporary'
+        raise ProviderError(kind,error.code,retry_seconds(error.headers,now)) from None
     except (OSError,ValueError):
-        raise CollectionError('OpenCellID did not return a readable response. No automatic retry was made.') from None
-    if not isinstance(data,dict) or not isinstance(data.get('cells'),list):
+        raise ProviderError('temporary') from None
+    if not isinstance(data,dict) or not isinstance(data.get('cells'),list) or data.get('error') or str(data.get('code','0')) not in ('0',''):
         # Error responses may echo the API key. Never print/store their messages.
-        raise CollectionError('OpenCellID did not return a cell list. Check key, allowance and India data availability.')
-    if len(data['cells'])>50:raise CollectionError('Unexpected provider page size.')
+        code=str(data.get('code','')) if isinstance(data,dict) else ''
+        raise ProviderError({'7':'quota','2':'auth','3':'invalid'}.get(code,'temporary'),200)
+    if len(data['cells'])>50:raise ProviderError('invalid',200)
     return data['cells']
 
 def normalise(row):

@@ -1,0 +1,136 @@
+"""GitHub release checkpoints. Never upload a directory or raw phone observations."""
+import argparse,gzip,hashlib,json,os,re,sqlite3,subprocess,tempfile
+from contextlib import closing
+from pathlib import Path
+from pipeline.automate import SCHEMA,TABLES,connect,keys,status
+
+MAX_STATE=500_000_000
+MAX_COMPRESSED=100_000_000
+COLUMNS={
+    'meta':['key','value'],
+    'jobs':['id','bbox','priority','offset','state','attempts','next_at','error','page_hash'],
+    'cells':['key','row_json'],
+    'credits':['at','amount'],
+    'reservations':['id','created','allowance','used'],
+    'invalid_keys':['fingerprint'],
+}
+
+def gh(*arguments,check=True):
+    result=subprocess.run(['gh',*arguments],capture_output=True,text=True)
+    if check and result.returncode:raise RuntimeError('GitHub operation failed; collection will not reset its saved state.')
+    return result
+
+def validate(path):
+    with closing(sqlite3.connect(f'{Path(path).resolve().as_uri()}?mode=ro',uri=True)) as db:
+        if db.execute('PRAGMA user_version').fetchone()[0]!=SCHEMA or db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Invalid state database.')
+        objects=db.execute("SELECT name,type FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND type!='index'").fetchall()
+        if {r[0] for r in objects}!=TABLES or any(r[1]!='table' for r in objects):raise ValueError('Checkpoint contains unexpected data.')
+        for table,columns in COLUMNS.items():
+            if [r[1] for r in db.execute('PRAGMA table_info('+table+')')]!=columns:raise ValueError('Unexpected checkpoint columns.')
+        for key,value in db.execute('SELECT key,value FROM meta'):
+            if not (key in ('legacy-imported','cooldown','failures','status','last_success') or re.fullmatch(r'plan-[01]-[a-f0-9]{64}-10km-grid1900-v1',key)):raise ValueError('Unexpected checkpoint metadata.')
+            if key=='status' and value not in ('ready','collecting','credentials_required','quota_cooldown','request_needs_review','service_cooldown'):raise ValueError('Unexpected checkpoint message.')
+            if key!='status':float(value)
+        for row, in db.execute('SELECT row_json FROM cells'):
+            value=json.loads(row)
+            if not isinstance(value,list) or len(value)!=14 or value[0] not in ('GSM','UMTS','LTE','NR') or any(not isinstance(x,(int,float)) for x in value[1:]):raise ValueError('Only canonical licensed cell records may be published.')
+        for identity,bbox,state,error in db.execute('SELECT id,bbox,state,error FROM jobs'):
+            if not re.fullmatch(r'e6933-1900-[0-9]+-[0-9]+',identity) or state not in ('pending','retry','complete','blocked') or error not in ('','quota','auth','invalid_request','temporary'):raise ValueError('Unexpected job data.')
+            if len(bbox.split(','))!=4:raise ValueError('Invalid search rectangle.')
+            for x in bbox.split(','):float(x)
+
+def pack(source,destination,secrets=()):
+    """SQLite backup gives a coherent snapshot; exactly this database is published."""
+    validate(source);destination=Path(destination);destination.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory() as folder:
+        snapshot=Path(folder)/'state.sqlite'
+        with closing(connect(source)) as src,closing(sqlite3.connect(snapshot)) as dst:
+            src.backup(dst);dst.execute('VACUUM')
+        raw=snapshot.read_bytes()
+        if len(raw)>MAX_STATE or any(secret and secret.encode() in raw for secret in secrets):raise ValueError('Checkpoint failed the size/credential check.')
+        with destination.open('wb') as output:
+            with gzip.GzipFile(fileobj=output,mode='wb',mtime=0) as zipped:zipped.write(raw)
+    compressed=destination.read_bytes()
+    return dict(schema=SCHEMA,bytes=len(compressed),sha256=hashlib.sha256(compressed).hexdigest(),uncompressedBytes=len(raw))
+
+def unpack(archive,manifest,target):
+    archive=Path(archive);target=Path(target)
+    if manifest.get('schema')!=SCHEMA or archive.stat().st_size>MAX_COMPRESSED:raise ValueError('Invalid checkpoint manifest.')
+    raw=archive.read_bytes()
+    if len(raw)!=manifest['bytes'] or hashlib.sha256(raw).hexdigest()!=manifest['sha256']:raise ValueError('Checkpoint hash mismatch. Do not start a fresh queue.')
+    pending=target.with_suffix('.pending');target.parent.mkdir(parents=True,exist_ok=True)
+    try:
+        with gzip.open(archive,'rb') as src,pending.open('wb') as dst:
+            count=0
+            while chunk:=src.read(1_000_000):
+                count+=len(chunk)
+                if count>MAX_STATE:raise ValueError('Checkpoint too large.')
+                dst.write(chunk)
+        if count!=manifest['uncompressedBytes']:raise ValueError('Checkpoint size mismatch.')
+        validate(pending);pending.replace(target)
+    finally:
+        if pending.exists():pending.unlink()
+
+def restore(initialise=False):
+    repo=os.environ['GITHUB_REPOSITORY']
+    # Distinguish a real 404 from a transient/authentication failure. Never reset on a failed download.
+    response=gh('api',f'repos/{repo}/releases/tags/collector-state',check=False)
+    if response.returncode:
+        if 'HTTP 404' not in response.stderr:raise RuntimeError('Cannot read saved state; refusing a quota reset.')
+        if not initialise:raise RuntimeError('First setup requires Run workflow → initialise=true. Missing later checkpoints require review.')
+        # Existing immutable snapshots mean this is not a genuine first start.
+        releases=json.loads(gh('api',f'repos/{repo}/releases?per_page=100').stdout)
+        if any(r['tag_name'].startswith('state-') for r in releases):raise RuntimeError('A previous checkpoint exists. Restore it instead of resetting quota.')
+        manifest=json.loads(Path('bootstrap/state.json').read_text())
+        unpack('bootstrap/collector.state.gz',manifest,'data/collector.sqlite')
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            gh('release','download','collector-state','--pattern','state.json','--dir',tmp)
+            manifest=json.loads((Path(tmp)/'state.json').read_text())
+            tag=manifest.get('tag','')
+            if not re.fullmatch(r'state-[0-9]+-[0-9]+-(reserved|finished)',tag):raise ValueError('Invalid checkpoint pointer.')
+            gh('release','download',tag,'--pattern','collector.state.gz','--dir',tmp)
+            unpack(Path(tmp)/'collector.state.gz',manifest,'data/collector.sqlite')
+    for name in ('railways.geojson','12629-ypr-pune.geojson'):
+        with gzip.open(Path('bootstrap')/(name+'.gz'),'rb') as src:Path('data',name).write_bytes(src.read(32_000_001))
+
+def checkpoint(phase):
+    run_id=os.environ['GITHUB_RUN_ID'];attempt=os.environ['GITHUB_RUN_ATTEMPT']
+    tag=f'state-{run_id}-{attempt}-{phase}';Path('output/checkpoint').mkdir(parents=True,exist_ok=True)
+    path=Path('output/checkpoint/collector.state.gz')
+    manifest=pack('data/collector.sqlite',path,keys());manifest['tag']=tag
+    pointer=Path('output/checkpoint/state.json');pointer.write_text(json.dumps(manifest,indent=2)+'\n')
+    gh('release','create',tag,str(path),str(pointer),'--title',f'Collector checkpoint {run_id} ({phase})','--notes','Resumable licensed API cells and queue only; no keys or raw phone observations. See DATA-LICENSES.md.','--prerelease','--latest=false')
+    release=gh('release','view','collector-state',check=False)
+    if release.returncode:gh('release','create','collector-state','--title','Collector progress','--notes','Durable checkpoint pointer. Do not delete or reset to bypass provider limits.','--prerelease','--latest=false')
+    gh('release','upload','collector-state',str(pointer),'--clobber')
+    summary=status('data/collector.sqlite');status_path=Path('output/status.json');status_path.write_text(json.dumps(summary,indent=2)+'\n')
+    gh('release','upload','collector-state',str(status_path),'--clobber')
+    if os.environ.get('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as output:
+            output.write(f"### Tower collection\n\n{summary['areas'].get('complete',0):,} of {summary['totalAreas']:,} areas searched; {summary['uniqueCells']:,} unique cell records.\n\nState: **{summary['state']}**. Credits available: **{summary['remainingCredits']}**. 10 km corridor; YPR–Pune first. Coverage remains partial; observation age may be unknown.\n")
+    # Bounded storage. Keep at least 48 recent snapshots and the current pointer.
+    releases=json.loads(gh('api',f"repos/{os.environ['GITHUB_REPOSITORY']}/releases?per_page=100").stdout)
+    snapshots=[r for r in releases if re.fullmatch(r'state-[0-9]+-[0-9]+-(reserved|finished)',r['tag_name'])]
+    for old in snapshots[48:]:
+        if old['tag_name']!=tag:gh('release','delete',old['tag_name'],'--cleanup-tag','--yes')
+
+def publish():
+    meta=json.loads(Path('output/manifest.json').read_text());tag='atlas-'+meta['version']
+    gh('release','create',tag,'output/towers.db.gz','output/manifest.json','--title','Tower atlas '+meta['version'],'--notes','Partial 10 km corridor collection. OpenCellID contributors, CC BY-SA 4.0; railway geometry © OpenStreetMap contributors, ODbL 1.0. See DATA-LICENSES.md.','--latest=false')
+    meta['downloadUrl']=f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}/towers.db.gz"
+    Path('output/latest.json').write_text(json.dumps(meta,indent=2)+'\n')
+    if gh('release','view','latest',check=False).returncode:gh('release','create','latest','--title','Latest tower atlas','--notes','Validated immutable atlas discovery pointer.','--latest=false')
+    gh('release','upload','latest','output/latest.json','--clobber')
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument('command',choices=('restore','checkpoint','publish'));p.add_argument('--initialise',action='store_true');p.add_argument('--phase',choices=('reserved','finished'));args=p.parse_args()
+    try:
+        if args.command=='restore':restore(args.initialise)
+        elif args.command=='checkpoint':checkpoint(args.phase)
+        else:publish()
+    except Exception:
+        print('Hosted step failed safely. The existing checkpoint/atlas must be retained. Review repository permissions, secret configuration or download integrity.');return 1
+    return 0
+
+if __name__=='__main__':raise SystemExit(main())
