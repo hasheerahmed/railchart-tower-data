@@ -6,7 +6,7 @@ This directory is a standalone Git repository. The Android app lives in `D:/rail
 
 **Indian MCC 404/405 bulk exports are missing from OpenCellID's current downloads.** The provider's community response confirms India exports are unavailable, although individual API lookups exist. Do not buy a plan or guess a download URL. The April 2023 Kaggle mirror has `Unknown` licence metadata and is not configured, downloaded or bundled. A public redistribution source must have verified permission.
 
-The pipeline supports licensed CSV/CSV.gz input and qualified opt-in crowd coverage. It intentionally fails if neither exists, retaining the last published release. A daily rebuild is not evidence that its input measurements are fresh. Manifest fields distinguish build time and newest source observation. Until a real licensed seed or enough qualified crowd coverage exists, there is no production starter database to bundle.
+The pipeline supports licensed CSV/CSV.gz input and qualified opt-in crowd coverage. It intentionally fails if neither exists, retaining the last published release. A daily rebuild is not evidence that its input measurements are fresh. Manifest fields distinguish build time and newest source observation. Before a usable source has been collected, no production starter can be bundled. This checkout now has a real but limited India API pilot in ignored local output, documented below; it is not nationwide coverage.
 
 ## Accounts needed, in order
 
@@ -52,3 +52,41 @@ After a **real, licensed, non-test** atlas is available, set `RAILCHART_STARTER_
 ## Validation boundaries
 
 Local builder/geometry tests, app inference/privacy tests and Android compilation can run without accounts. Supabase migrations/permissions and hosted release download must additionally be tested against the created project/repository. Physical GPS, SIM/dual-SIM/neighbour availability, actual Indian coverage and battery behaviour require phone testing. These cannot be established with synthetic fixtures.
+
+## OpenCellID API collector (bounded route-area bootstrap)
+
+`pipeline/opencellid.py` collects complete mobile cell identifiers and coarse positions from the documented area API. The key belongs only in ignored `.env` (`OPENCELLID_API_KEY=...`) or a server secret; it is never included in SQLite, manifests, APK assets or logs. No actual India response has been verified until an account key is supplied and a query succeeds.
+
+For one explicit small Bengaluru test:
+
+```
+python pipeline/opencellid.py --bbox 12.936295120,77.573901943,12.939876457,77.579266361
+```
+
+This defaults to one request. `--max-pages` permits at most 20 per explicit run, with pagination checkpoints, identity deduplication and a conservative local rolling 1,000-request/24-hour ledger per key. Provider refusal/timeout stops without automatic retries. Provider account use from other machines also consumes its allowance; no key rotation bypass is used. Only boxes smaller than 3.9 km² are accepted. This is a gradual, selected-area bootstrap, not an unlimited daily all-India crawler.
+
+Output `data/opencellid-india.csv.gz` feeds the existing builder directly:
+
+```
+python pipeline/build.py --geometry data/railways.geojson --csv data/opencellid-india.csv.gz --radius-km 20 --source-name "OpenCellID API" --source-license CC-BY-SA-4.0
+```
+
+A failed/empty new query does not fabricate coverage. API download time is kept separate from observation age; missing created/updated timestamps remain zero/unknown. The current provider documentation rounds Indian coordinates to two decimal places; the collector adds 850 m rounding uncertainty to the provider's stated range. These are estimates, not surveyed mast coordinates or a 500 m accuracy promise. Publish/bundle only real verified output, retaining OpenCellID attribution and ShareAlike notices. Daily hosted collection is not enabled by this CLI or by adding a local key.
+
+References: https://docs.opencellid.org/docs/api/cells-in-area and https://docs.opencellid.org/docs/attribution .
+
+## Verified 12629 field-test collection — 10 December 2026
+
+An authenticated OpenCellID area test succeeded for India. The ignored local key is not committed or distributed. The railway service returned and verified the ordered path YPR → TK → ASK → DVG → HVR → UBL → DWR → BGM → MRJ → PUNE, 1,023.297 km. The saved path is `data/12629-ypr-pune.geojson`; it follows railway geometry, not straight lines between stations.
+
+`pipeline/collect_route.py` uses small track-intersecting rectangles (about 1.9 km sides on this route), at most two network requests in flight and two dispatches per second. It checkpoints each rectangle/page, deduplicates full cell identities, respects the shared local 1,000-request rolling allowance across keys, and stops on refusal without repeated retries. Re-running resumes unfinished searches.
+
+```
+python pipeline/collect_route.py --route data/12629-ypr-pune.geojson --radio LTE --max-requests 900
+```
+
+The completed first pass searched 670 areas using 670 requests; 284 areas returned LTE records and 386 were empty in this dataset. That is not a mobile service coverage map. Five additional NR queries at YPR, UBL, BGM, MRJ and PUNE returned one NR cell at YPR and none at the other four queried boxes. The small Bengaluru bootstrap is also retained. Read `data/12629-collection-summary.json` and `data/12629-NR-station-checks.json` for local results. No received record supplied an observation timestamp; source age is unknown.
+
+This first pass covers track-adjacent query boxes. It does **not** establish continuous coverage, support every SIM, or complete the 20 km outer corridor. The builder retains suitable returned records within 20 km of the verified route. Compile with `--geometry data/12629-ypr-pune.geojson` and `--source-name "12629 Yesvantpur-Pune pilot - OpenCellID API"`. Do not label the resulting pilot nationwide or fresh. Its real-record starter can be copied to the Android project's ignored `tower-data/towers.db.gz`; no key is copied. GitHub/Supabase hosting is still unconfigured, so updates require another APK or later hosted feed setup.
+
+For the physical test, save train 12629 and its correct source date in the app while online. Open the saved journey and choose Cell towers. Turn off mobile data and Wi-Fi, keep the SIM radio and Android Location enabled, and grant precise location permission. Airplane mode may disable cell observations. Where an identity is absent or too ambiguous, use GPS; actual SIM availability/coverage and battery behaviour remain to be tested on the train.
