@@ -90,3 +90,16 @@ The completed first pass searched 670 areas using 670 requests; 284 areas return
 This first pass covers track-adjacent query boxes. It does **not** establish continuous coverage, support every SIM, or complete the 20 km outer corridor. The builder retains suitable returned records within 20 km of the verified route. Compile with `--geometry data/12629-ypr-pune.geojson` and `--source-name "12629 Yesvantpur-Pune pilot - OpenCellID API"`. Do not label the resulting pilot nationwide or fresh. Its real-record starter can be copied to the Android project's ignored `tower-data/towers.db.gz`; no key is copied. GitHub/Supabase hosting is still unconfigured, so updates require another APK or later hosted feed setup.
 
 For the physical test, save train 12629 and its correct source date in the app while online. Open the saved journey and choose Cell towers. Turn off mobile data and Wi-Fi, keep the SIM radio and Android Location enabled, and grant precise location permission. Airplane mode may disable cell observations. Where an identity is absent or too ambiguous, use GPS; actual SIM availability/coverage and battery behaviour remain to be tested on the train.
+
+## Corridor collection estimate — 10 December 2026
+
+The local calculation in `data/corridor-grid-estimate.json` counts unique non-overlapping ~3.8025 km² rectangles across a union of sampled track buffers, including branches only once. The bounded-memory method samples the supplied geometry at <=500 m and tests geographic distances to rectangle boundaries. It is a planning estimate, not an exact national infrastructure inventory. Its YPR–Pune results agree within 0.6% with the separate vector-buffer calculation.
+
+| Scope | Buffer on each side | Approximate boxes | Minimum days at 1,000/day | Minimum days at approved 5,000/day |
+| --- | --- | ---: | ---: | ---: |
+| YPR–Pune | 5 km | 3,300 | 4 | 1 |
+| YPR–Pune | 10 km | 5,900 | 6 | 2 |
+| Supplied national railway geometry | 5 km | 268,000 | 268 | 54 |
+| Supplied national railway geometry | 10 km | 445,000 | 445 | 89 |
+
+Counts assume one page per rectangle and need extra requests where more than 50 cells match. For example, the small Bengaluru all-radio query required three pages; the route LTE-only first pass needed one per area. The provider's documented 1,000 daily credits are per user, shared across API keys. A 5,000/day plan requires confirmation/approval rather than assuming extra keys/accounts raise the allowance. Whole-database refreshes need their own ongoing budget. Empty boxes do not establish lack of service, and copying old API observations today does not make their age recent.
