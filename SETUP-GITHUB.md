@@ -2,6 +2,8 @@
 
 This project uses GitHub's computers. Your laptop, the RailChart website and Supabase are not required for scheduled cell-data collection.
 
+**Current deployment:** [hasheerahmed/railchart-tower-data](https://github.com/hasheerahmed/railchart-tower-data) is already uploaded, initialised and active. Its first normal remote-checkpoint resume also succeeded. The existing credential is stored in Actions Secrets. No further initialisation is needed; use an ordinary manual run if needed. The instructions below remain available for recovery or a separate future installation.
+
 ## 1. Create the separate repository
 
 Open https://github.com/new. Name it **railchart-tower-data**, choose **Public**, and leave the README, licence and .gitignore checkboxes unchecked. Create it, then share its public URL with the coding assistant. Do not share a password or token.
@@ -52,7 +54,7 @@ The precomputed bootstrap queue uses the supplied geometry snapshot. Future rail
 
 ## Connecting the Android app
 
-Once the first atlas has published successfully, set the Android project's `src/tower-config.json` field `githubRepo` to `OWNER/railchart-tower-data`, then rebuild/install it. The existing APK has no configured hosted repository; it will not discover a new repository automatically. The OpenCellID secret stays on GitHub and never goes into the APK. Supabase is optional for a later, separately enabled opt-in contribution service.
+The Android project's `src/tower-config.json` now points at `hasheerahmed/railchart-tower-data`. Install the **0.9.2** test APK to receive hosted updates. Older APKs without this configuration do not discover the new repository automatically. The OpenCellID secret stays on GitHub and never goes into the APK. Supabase is optional for a later, separately enabled opt-in contribution service.
 
 ## Service limits
 
