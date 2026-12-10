@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from pipeline import audit
 from pipeline.automate import accounts,bind_accounts,connect,initialise,reserve,status,work
-from pipeline.hosted import pack,unpack,validate,publish_audits,restore
+from pipeline.hosted import pack,unpack,validate,publish_audits,restore,state_releases
 from pipeline.opencellid import ProviderError,normalise,fetch_page
 from tests.test_opencellid import cell,Provider
 
@@ -115,6 +115,15 @@ class AuditAccounts(unittest.TestCase):
             db.execute("UPDATE jobs SET priority=1 WHERE id!='e6933-1900-3937-867'");db.commit()
         self.batch('1-1',lambda *args:[],[self.owners[0]],count=1)
         with closing(connect(self.path)) as db:self.assertNotEqual(db.execute('SELECT area_id FROM requests').fetchone()[0],'e6933-1900-3937-867')
+    def test_eligible_retry_is_not_postponed_until_all_new_areas_finish(self):
+        with closing(connect(self.path)) as db:
+            db.execute("UPDATE jobs SET state='retry',attempts=1,next_at=0 WHERE id='e6933-1900-3937-867'");db.commit()
+        self.batch('1-1',lambda *args:[],[self.owners[0]],count=1)
+        with closing(connect(self.path)) as db:self.assertEqual(db.execute('SELECT area_id FROM requests').fetchone()[0],'e6933-1900-3937-867')
+    def test_checkpoint_lookup_paginates_even_with_many_daily_releases(self):
+        listing='state-1-1-finished\t2026-12-10T00:00:00Z\nstate-2-1-finished\t2026-12-11T00:00:00Z\n'
+        with patch.dict('os.environ',{'GITHUB_REPOSITORY':'example/towers'}),patch('pipeline.hosted.gh',return_value=SimpleNamespace(stdout=listing)) as call:
+            rows=state_releases();self.assertEqual(rows[0][0],'state-2-1-finished');self.assertIn('--paginate',call.call_args.args)
     def test_unsupported_rows_do_not_trigger_a_false_repeated_page(self):
         with closing(connect(self.path)) as db:db.execute("DELETE FROM jobs WHERE id!='e6933-1900-3937-867'");db.commit()
         def fetch(key,bbox,offset):return [cell(i+offset,310) for i in range(50)] if offset<100 else []

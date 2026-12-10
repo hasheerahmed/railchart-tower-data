@@ -168,7 +168,7 @@ def work(path,run_id,api_keys=None,fetcher=fetch_page,clock=time.time,max_second
                     selected=(candidate,available[0]);cursor=(index+1)%len(owners);break
             if selected is None:db.commit();break
             owner,key=selected
-            row=db.execute("SELECT * FROM jobs WHERE state IN ('pending','retry','complete') AND next_at<=? ORDER BY CASE WHEN state='complete' THEN 1 ELSE 0 END,priority,CASE WHEN state='pending' THEN 0 ELSE 1 END,attempts,id LIMIT 1",(now,)).fetchone()
+            row=db.execute("SELECT * FROM jobs WHERE state IN ('pending','retry','complete') AND next_at<=? ORDER BY CASE WHEN state='complete' THEN 1 ELSE 0 END,priority,CASE WHEN state='retry' THEN 0 ELSE 1 END,attempts,id LIMIT 1",(now,)).fetchone()
             if not row:db.commit();break
             offset=0 if row['state']=='complete' else row['offset'];request_id=uuid.uuid4().hex
             attempt=row['page_attempt']+1 if row['state']!='complete' else 1

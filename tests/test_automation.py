@@ -116,7 +116,7 @@ class AutomationTests(unittest.TestCase):
                 un.assert_not_called()
     def test_initialisation_cannot_override_a_previous_cloud_snapshot(self):
         missing=SimpleNamespace(returncode=1,stderr='HTTP 404')
-        existing=SimpleNamespace(returncode=0,stdout=json.dumps([{'tag_name':'state-123-1-finished'}]))
+        existing=SimpleNamespace(returncode=0,stdout='state-123-1-finished\t2026-12-10T18:00:00Z\n')
         with patch.dict('os.environ',{'GITHUB_REPOSITORY':'example/towers'}),patch('pipeline.hosted.gh',side_effect=[missing,existing]),patch('pipeline.hosted.unpack') as un:
             with self.assertRaises(RuntimeError):restore(initialise=True)
             un.assert_not_called()

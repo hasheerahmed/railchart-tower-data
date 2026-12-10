@@ -30,6 +30,12 @@ def gh(*arguments,check=True):
     if check and result.returncode:raise RuntimeError('GitHub operation failed; collection will not reset its saved state.')
     return result
 
+def state_releases():
+    query='.[] | select(.tag_name | startswith("state-")) | [.tag_name,.created_at] | @tsv'
+    result=gh('api','--paginate',f"repos/{os.environ['GITHUB_REPOSITORY']}/releases?per_page=100",'--jq',query)
+    rows=[line.split('\t') for line in result.stdout.splitlines()]
+    return sorted((row for row in rows if len(row)==2 and re.fullmatch(r'state-[0-9]+-[0-9]+-(reserved|finished)',row[0])),key=lambda row:row[1],reverse=True)
+
 def validate(path):
     with closing(sqlite3.connect(f'{Path(path).resolve().as_uri()}?mode=ro',uri=True)) as db:
         version=db.execute('PRAGMA user_version').fetchone()[0]
@@ -101,8 +107,7 @@ def restore(initialise=False):
         if 'HTTP 404' not in response.stderr:raise RuntimeError('Cannot read saved state; refusing a quota reset.')
         if not initialise:raise RuntimeError('First setup requires Run workflow → initialise=true. Missing later checkpoints require review.')
         # Existing immutable snapshots mean this is not a genuine first start.
-        releases=json.loads(gh('api',f'repos/{repo}/releases?per_page=100').stdout)
-        if any(r['tag_name'].startswith('state-') for r in releases):raise RuntimeError('A previous checkpoint exists. Restore it instead of resetting quota.')
+        if state_releases():raise RuntimeError('A previous checkpoint exists. Restore it instead of resetting quota.')
         manifest=json.loads(Path('bootstrap/state.json').read_text())
         unpack('bootstrap/collector.state.gz',manifest,'data/collector.sqlite')
     else:
@@ -158,10 +163,8 @@ def checkpoint(phase):
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as output:
             output.write(f"### Tower collection\n\n{summary['areas'].get('complete',0):,} of {summary['totalAreas']:,} areas searched; {summary['uniqueCells']:,} unique cell records.\n\nState: **{summary['state']}**. Credits available: **{summary['remainingCredits']}**. 10 km corridor; YPR–Pune first. Coverage remains partial; observation age may be unknown.\n")
     # Bounded storage. Keep at least 48 recent snapshots and the current pointer.
-    releases=json.loads(gh('api',f"repos/{os.environ['GITHUB_REPOSITORY']}/releases?per_page=100").stdout)
-    snapshots=[r for r in releases if re.fullmatch(r'state-[0-9]+-[0-9]+-(reserved|finished)',r['tag_name'])]
-    for old in snapshots[48:]:
-        if old['tag_name']!=tag:gh('release','delete',old['tag_name'],'--cleanup-tag','--yes')
+    for old,_ in state_releases()[48:]:
+        if old!=tag:gh('release','delete',old,'--cleanup-tag','--yes')
 
 def publish():
     meta=json.loads(Path('output/manifest.json').read_text());tag='atlas-'+meta['version']

@@ -10,7 +10,7 @@ OUTCOMES={'started','success','temporary','quota','auth','access','invalid','unc
 REASONS={'','service_error','http_error','network_timeout','network_error','unreadable_response','provider_error','oversize_response','invalid_page','repeated_page','interrupted'}
 
 def day(at):return datetime.fromtimestamp(at,IST).date().isoformat()
-def stamp(at):return datetime.fromtimestamp(at,IST).isoformat(timespec='seconds') if at else ''
+def stamp(at):return datetime.fromtimestamp(at,IST).isoformat(timespec='milliseconds') if at else ''
 
 def create(db):
     db.execute('''CREATE TABLE IF NOT EXISTS requests(
