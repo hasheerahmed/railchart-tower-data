@@ -1,12 +1,12 @@
 import csv,gzip,io,json,sqlite3,tempfile,unittest,urllib.error
-from contextlib import closing,redirect_stdout
+from contextlib import closing,redirect_stdout,chdir
 from datetime import datetime,timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from pipeline import audit
 from pipeline.automate import accounts,bind_accounts,connect,initialise,reserve,status,work
-from pipeline.hosted import pack,unpack,validate,publish_audits
+from pipeline.hosted import pack,unpack,validate,publish_audits,restore
 from pipeline.opencellid import ProviderError,normalise,fetch_page
 from tests.test_opencellid import cell,Provider
 
@@ -161,6 +161,20 @@ class AuditAccounts(unittest.TestCase):
         self.assertEqual(manifest['schema'],2);other=self.folder/'restored.sqlite';unpack(archive,manifest,other)
         self.assertEqual(status(other,self.now)['activeAccounts'],2)
         with closing(connect(other)) as db:self.assertEqual(db.execute('SELECT count(*) FROM requests').fetchone()[0],2)
+    def test_hosted_restore_downloads_checkpoint_copies_geometry_and_initialises_schema(self):
+        archive=self.folder/'state.gz';manifest=pack(self.path,archive);manifest['tag']='state-123-1-finished'
+        workspace=self.folder/'checkout';(workspace/'bootstrap').mkdir(parents=True)
+        geo=b'{"type":"FeatureCollection","features":[{"geometry":{"type":"LineString","coordinates":[[77.55,13.02],[77.57,13.04]]}}]}'
+        for name in ('railways.geojson','12629-ypr-pune.geojson'):(workspace/'bootstrap'/(name+'.gz')).write_bytes(gzip.compress(geo))
+        def gh(*args,**kwargs):
+            if args[:2]==('release','download'):
+                destination=Path(args[args.index('--dir')+1]);pattern=args[args.index('--pattern')+1]
+                (destination/pattern).write_bytes(json.dumps(manifest).encode() if pattern=='state.json' else archive.read_bytes())
+            return SimpleNamespace(returncode=0,stdout='{}')
+        with chdir(workspace),patch.dict('os.environ',{'GITHUB_REPOSITORY':'example/towers'}),patch('pipeline.hosted.gh',side_effect=gh):
+            restore()
+            self.assertEqual(status('data/collector.sqlite',self.now)['schema'],2)
+            self.assertEqual(Path('data/railways.geojson').read_bytes(),geo)
     def test_v1_migration_keeps_old_cells_offsets_and_quota_without_fabricating_audits(self):
         old=self.folder/'legacy.sqlite'
         with closing(sqlite3.connect(old)) as db:

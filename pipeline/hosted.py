@@ -1,8 +1,8 @@
 """GitHub release checkpoints. Never upload a directory or raw phone observations."""
-import argparse,gzip,hashlib,json,os,re,sqlite3,subprocess,tempfile,time
+import argparse,gzip,hashlib,json,os,re,sqlite3,subprocess,tempfile,time,traceback
 from contextlib import closing
 from pathlib import Path
-from pipeline.automate import SCHEMA,BASE_TABLES,TABLES,accounts,connect,initialise,keys,status
+from pipeline.automate import SCHEMA,BASE_TABLES,TABLES,accounts,connect,initialise as initialise_state,keys,status
 from pipeline import audit
 
 MAX_STATE=500_000_000
@@ -115,7 +115,7 @@ def restore(initialise=False):
             unpack(Path(tmp)/'collector.state.gz',manifest,'data/collector.sqlite')
     for name in ('railways.geojson','12629-ypr-pune.geojson'):
         with gzip.open(Path('bootstrap')/(name+'.gz'),'rb') as src:Path('data',name).write_bytes(src.read(32_000_001))
-    initialise('data/collector.sqlite')
+    initialise_state('data/collector.sqlite')
 
 def publish_audits(path='data/collector.sqlite',output='output/audits',now=None):
     """Keep permanent daily files separately; prune only verified old archives locally."""
@@ -178,8 +178,9 @@ def main():
         elif args.command=='audit':publish_audits()
         elif args.command=='checkpoint':checkpoint(args.phase)
         else:publish()
-    except Exception:
-        print('Hosted step failed safely. The existing checkpoint/atlas must be retained. Review repository permissions, secret configuration or download integrity.');return 1
+    except Exception as error:
+        frame=traceback.extract_tb(error.__traceback__)[-1]
+        print(f'Hosted step failed safely [{type(error).__name__} at {Path(frame.filename).name}:{frame.lineno}]. The existing checkpoint/atlas must be retained; credentials and raw response bodies are not logged.');return 1
     return 0
 
 if __name__=='__main__':raise SystemExit(main())
