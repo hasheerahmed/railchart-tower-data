@@ -1,5 +1,6 @@
 import csv,gzip,hashlib,io,json,tempfile,unittest,urllib.error
 from pathlib import Path
+from unittest.mock import patch
 from pipeline.opencellid import CollectionError,bounds,collect,local_key,request_page,reserve_request
 
 class Reply(io.BytesIO):
@@ -41,6 +42,7 @@ class CollectorTests(unittest.TestCase):
             provider=Provider([urllib.error.HTTPError('https://opencellid.org',429,'refused',{},None)])
             with self.assertRaisesRegex(CollectionError,'429'):request_page('fixture','12.93,77.57,12.94,77.58',0,Path(tmp),provider)
             self.assertEqual(len(provider.calls),1)
+    @patch.dict('os.environ',{'OPENCELLID_API_KEY':''})
     def test_partial_pagination_resumes_and_credentials_stay_local(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder=Path(tmp);(folder/'.env').write_text('OPENCELLID_API_KEY=local-fixture')

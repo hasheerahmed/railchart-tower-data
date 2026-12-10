@@ -29,7 +29,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
-      - run: python -m unittest discover -s tests
+      - name: Test with fixture credentials only
+        env:
+          OPENCELLID_API_KEY: ''
+          OPENCELLID_API_KEYS_JSON: ''
+        run: python -m unittest discover -s tests
       - name: Restore durable state (never reset on a failed download)
         env:
           INITIALISE: ${{ inputs.initialise }}
