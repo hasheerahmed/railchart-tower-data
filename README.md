@@ -4,7 +4,9 @@ This directory is a standalone Git repository, published at [hasheerahmed/railch
 
 ## Start here: automatic GitHub collection
 
-**The hosted collector is active.** [Actions](https://github.com/hasheerahmed/railchart-tower-data/actions) runs hourly while the owner's laptop is off. The existing local OpenCellID credential was stored as an encrypted repository Actions secret, never committed. The current shared cap remains **1,000 requests per rolling 24 hours**, with batches of at most 80. Twenty volunteered credentials have not been activated as twenty separate daily allowances.
+**The hosted collector is active.** [Actions](https://github.com/hasheerahmed/railchart-tower-data/actions) runs hourly while the owner's laptop is off. The existing local OpenCellID credential was stored as an encrypted repository Actions secret, never committed. Each owner is limited to **1,000 requests per rolling 24 hours**, with hourly batches of at most 45 per owner and globally paced sequential calls. The current single account remains active until the user saves the separate-account secret.
+
+**[Data locations, daily audit and 20-token setup](AUDIT-AND-TOKENS.md)** explain the release files and the new `OPENCELLID_ACCOUNT_TOKENS` setting: one token from a distinct account per line. Detailed IST-day CSV/JSONL request audits, fixed error categories, retry links and a complete area inventory are published under `audit-YYYY-MM-DD`. API keys and raw provider messages are excluded. Older calls cannot be reconstructed.
 
 **[Setup and recovery instructions](SETUP-GITHUB.md)** describe checkpoint recovery, quota cooldowns and the daily app database. Initialisation and a subsequent normal remote-checkpoint resume have both passed. [Collector progress](https://github.com/hasheerahmed/railchart-tower-data/releases/tag/collector-state) holds the latest status/checkpoint pointer; [latest](https://github.com/hasheerahmed/railchart-tower-data/releases/tag/latest) holds the app download pointer. Supabase is **not required** and remains unconfigured.
 

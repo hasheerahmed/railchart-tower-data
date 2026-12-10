@@ -1,8 +1,9 @@
 """GitHub release checkpoints. Never upload a directory or raw phone observations."""
-import argparse,gzip,hashlib,json,os,re,sqlite3,subprocess,tempfile
+import argparse,gzip,hashlib,json,os,re,sqlite3,subprocess,tempfile,time
 from contextlib import closing
 from pathlib import Path
-from pipeline.automate import SCHEMA,TABLES,connect,keys,status
+from pipeline.automate import SCHEMA,BASE_TABLES,TABLES,accounts,connect,initialise,keys,status
+from pipeline import audit
 
 MAX_STATE=500_000_000
 MAX_COMPRESSED=100_000_000
@@ -14,6 +15,15 @@ COLUMNS={
     'reservations':['id','created','allowance','used'],
     'invalid_keys':['fingerprint'],
 }
+V2_COLUMNS={**COLUMNS,
+    'jobs':COLUMNS['jobs']+['page_attempt','last_request_id','successful_pages','returned_records','last_success_at'],
+    'credits':COLUMNS['credits']+['account'],
+    'reservations':COLUMNS['reservations']+['account'],
+    'owners':['id','label','cooldown','status'],
+    'credentials':['fingerprint','account'],
+    'requests':['request_id','run_id','account_id','account_label','area_id','bbox','offset','attempt','retry_of','started','finished','outcome','http_status','provider_code','reason','received','accepted','new_cells','page_complete','retry_at','account_resume'],
+    'audit_archives':['day','records','sha256','published_at'],
+}
 
 def gh(*arguments,check=True):
     result=subprocess.run(['gh',*arguments],capture_output=True,text=True)
@@ -22,22 +32,33 @@ def gh(*arguments,check=True):
 
 def validate(path):
     with closing(sqlite3.connect(f'{Path(path).resolve().as_uri()}?mode=ro',uri=True)) as db:
-        if db.execute('PRAGMA user_version').fetchone()[0]!=SCHEMA or db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Invalid state database.')
+        version=db.execute('PRAGMA user_version').fetchone()[0]
+        if version not in (1,SCHEMA) or db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Invalid state database.')
         objects=db.execute("SELECT name,type FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND type!='index'").fetchall()
-        if {r[0] for r in objects}!=TABLES or any(r[1]!='table' for r in objects):raise ValueError('Checkpoint contains unexpected data.')
-        for table,columns in COLUMNS.items():
+        if {r[0] for r in objects}!=(BASE_TABLES if version==1 else TABLES) or any(r[1]!='table' for r in objects):raise ValueError('Checkpoint contains unexpected data.')
+        for table,columns in (COLUMNS if version==1 else V2_COLUMNS).items():
             if [r[1] for r in db.execute('PRAGMA table_info('+table+')')]!=columns:raise ValueError('Unexpected checkpoint columns.')
         for key,value in db.execute('SELECT key,value FROM meta'):
-            if not (key in ('legacy-imported','cooldown','failures','status','last_success') or re.fullmatch(r'plan-[01]-[a-f0-9]{64}-10km-grid1900-v1',key)):raise ValueError('Unexpected checkpoint metadata.')
+            if not (key in ('legacy-imported','cooldown','failures','status','last_success','active_accounts','audit_started_at') or re.fullmatch(r'plan-[01]-[a-f0-9]{64}-10km-grid1900-v1',key)):raise ValueError('Unexpected checkpoint metadata.')
             if key=='status' and value not in ('ready','collecting','credentials_required','quota_cooldown','request_needs_review','service_cooldown'):raise ValueError('Unexpected checkpoint message.')
-            if key!='status':float(value)
+            if key=='active_accounts':
+                members=json.loads(value)
+                if not isinstance(members,list) or any(not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',member) for member in members):raise ValueError('Invalid account aliases.')
+            elif key!='status':float(value)
         for row, in db.execute('SELECT row_json FROM cells'):
             value=json.loads(row)
             if not isinstance(value,list) or len(value)!=14 or value[0] not in ('GSM','UMTS','LTE','NR') or any(not isinstance(x,(int,float)) for x in value[1:]):raise ValueError('Only canonical licensed cell records may be published.')
         for identity,bbox,state,error in db.execute('SELECT id,bbox,state,error FROM jobs'):
-            if not re.fullmatch(r'e6933-1900-[0-9]+-[0-9]+',identity) or state not in ('pending','retry','complete','blocked') or error not in ('','quota','auth','invalid_request','temporary'):raise ValueError('Unexpected job data.')
+            if not re.fullmatch(r'e6933-1900-[0-9]+-[0-9]+',identity) or state not in ('pending','retry','complete','blocked') or error not in ('','quota','auth','access','invalid_request','temporary'):raise ValueError('Unexpected job data.')
             if len(bbox.split(','))!=4:raise ValueError('Invalid search rectangle.')
             for x in bbox.split(','):float(x)
+        if version==2:
+            for row in db.execute('SELECT outcome,reason,account_id,account_label,bbox FROM requests'):
+                if row[0] not in audit.OUTCOMES or row[1] not in audit.REASONS or not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',row[2]) or not re.fullmatch(r'(Primary account|Account [0-9]{2})',row[3]):raise ValueError('Unexpected audit data.')
+                if len(row[4].split(','))!=4:raise ValueError('Invalid audit rectangle.')
+                for value in row[4].split(','):float(value)
+            for identity,label,cooldown,state in db.execute('SELECT * FROM owners'):
+                if not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',identity) or not re.fullmatch(r'(Primary account|Account [0-9]{2})',label) or state not in ('ready','collecting','quota_cooldown','credentials_required','access_restricted'):raise ValueError('Unexpected owner state.')
 
 def pack(source,destination,secrets=()):
     """SQLite backup gives a coherent snapshot; exactly this database is published."""
@@ -51,11 +72,12 @@ def pack(source,destination,secrets=()):
         with destination.open('wb') as output:
             with gzip.GzipFile(fileobj=output,mode='wb',mtime=0) as zipped:zipped.write(raw)
     compressed=destination.read_bytes()
-    return dict(schema=SCHEMA,bytes=len(compressed),sha256=hashlib.sha256(compressed).hexdigest(),uncompressedBytes=len(raw))
+    with closing(connect(source)) as db:version=db.execute('PRAGMA user_version').fetchone()[0]
+    return dict(schema=version,bytes=len(compressed),sha256=hashlib.sha256(compressed).hexdigest(),uncompressedBytes=len(raw))
 
 def unpack(archive,manifest,target):
     archive=Path(archive);target=Path(target)
-    if manifest.get('schema')!=SCHEMA or archive.stat().st_size>MAX_COMPRESSED:raise ValueError('Invalid checkpoint manifest.')
+    if manifest.get('schema') not in (1,SCHEMA) or archive.stat().st_size>MAX_COMPRESSED:raise ValueError('Invalid checkpoint manifest.')
     raw=archive.read_bytes()
     if len(raw)!=manifest['bytes'] or hashlib.sha256(raw).hexdigest()!=manifest['sha256']:raise ValueError('Checkpoint hash mismatch. Do not start a fresh queue.')
     pending=target.with_suffix('.pending');target.parent.mkdir(parents=True,exist_ok=True)
@@ -93,6 +115,32 @@ def restore(initialise=False):
             unpack(Path(tmp)/'collector.state.gz',manifest,'data/collector.sqlite')
     for name in ('railways.geojson','12629-ypr-pune.geojson'):
         with gzip.open(Path('bootstrap')/(name+'.gz'),'rb') as src:Path('data',name).write_bytes(src.read(32_000_001))
+    initialise('data/collector.sqlite')
+
+def publish_audits(path='data/collector.sqlite',output='output/audits',now=None):
+    """Keep permanent daily files separately; prune only verified old archives locally."""
+    with closing(connect(path)) as db:
+        dates={audit.day(row[0]) for row in db.execute('SELECT DISTINCT started FROM requests')}
+        now=time.time() if now is None else now
+        dates.add(audit.day(now));today=audit.day(now)
+        for date in sorted(dates):
+            folder=Path(output)/date
+            summary,files=audit.export_day(db,date,folder)
+            old=db.execute('SELECT records,sha256 FROM audit_archives WHERE day=?',(date,)).fetchone()
+            archive_due=date<audit.day(now-7*86400)
+            if old and old[0]==summary['requests'] and old[1]==summary['recordSha256'] and not archive_due:continue
+            files.append(audit.export_areas(db,date,folder))
+            for file in files:
+                raw=file.read_bytes()
+                if file.suffix=='.gz':raw=gzip.decompress(raw)
+                if any(key.encode() in raw for key in keys()):raise ValueError('Audit credential scan failed.')
+            tag='audit-'+date
+            if gh('release','view',tag,check=False).returncode:
+                gh('release','create',tag,'--title',f'Request audit {date} (IST)','--notes','Daily request outcomes, coordinates, retries and missing-area inventory. No API keys or raw phone observations.','--prerelease','--latest=false')
+            gh('release','upload',tag,*map(str,files),'--clobber')
+            gh('release','edit',tag,'--notes-file',str(folder/f'README-{date}.md'))
+            with db:db.execute('INSERT OR REPLACE INTO audit_archives VALUES(?,?,?,?)',(date,summary['requests'],summary['recordSha256'],now))
+        with db:audit.prune_archived(db,now)
 
 def checkpoint(phase):
     run_id=os.environ['GITHUB_RUN_ID'];attempt=os.environ['GITHUB_RUN_ATTEMPT']
@@ -124,9 +172,10 @@ def publish():
     gh('release','upload','latest','output/latest.json','--clobber')
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('command',choices=('restore','checkpoint','publish'));p.add_argument('--initialise',action='store_true');p.add_argument('--phase',choices=('reserved','finished'));args=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('command',choices=('restore','audit','checkpoint','publish'));p.add_argument('--initialise',action='store_true');p.add_argument('--phase',choices=('reserved','finished'));args=p.parse_args()
     try:
         if args.command=='restore':restore(args.initialise)
+        elif args.command=='audit':publish_audits()
         elif args.command=='checkpoint':checkpoint(args.phase)
         else:publish()
     except Exception:

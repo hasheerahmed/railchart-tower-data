@@ -20,7 +20,7 @@ class AutomationTests(unittest.TestCase):
             db.execute('INSERT INTO jobs(id,bbox,priority) VALUES(?,?,0)',('e6933-1900-3937-867','12.936000000,77.573000000,12.940000000,77.580000000'));db.commit()
     def tearDown(self):self.tmp.cleanup()
     def run_batch(self,run_id,fetcher,count=10):
-        reserve(self.db,run_id,count,self.clock());return work(self.db,run_id,['fixture-key'],fetcher,self.clock)
+        reserve(self.db,run_id,count,self.clock());return work(self.db,run_id,['fixture-key'],fetcher,self.clock,min_interval=0)
     def test_early_quota_stops_every_key_and_survives_checkpoint(self):
         calls=[]
         def quota(*args):calls.append(args);raise ProviderError('quota',429,60)
@@ -67,7 +67,7 @@ class AutomationTests(unittest.TestCase):
             seen.append(key)
             if key=='bad':raise ProviderError('auth',401)
             return []
-        reserve(self.db,'1-1',5,self.clock());work(self.db,'1-1',['bad','good'],provider,self.clock)
+        reserve(self.db,'1-1',5,self.clock());work(self.db,'1-1',['bad','good'],provider,self.clock,min_interval=0)
         self.assertEqual(seen,['bad','good']);self.assertEqual(status(self.db,self.clock())['reservedCreditsLast24h'],5)
         with closing(connect(self.db)) as db:db.execute("UPDATE jobs SET state='pending',next_at=0");db.commit()
         self.assertEqual(reserve(self.db,'2-1',5,self.clock(),['bad']),0)
@@ -80,7 +80,7 @@ class AutomationTests(unittest.TestCase):
     def test_reserved_credits_survive_hard_crash_and_old_local_usage_is_imported(self):
         reserve(self.db,'1-1',80,self.clock()) # No transport: simulate crash immediately after remote snapshot.
         self.assertEqual(reserve(self.db,'2-1',80,self.clock()),80)
-        with closing(connect(self.db)) as db:db.execute('INSERT INTO credits VALUES(?,?)',(self.clock(),840));db.commit()
+        with closing(connect(self.db)) as db:db.execute('INSERT INTO credits(at,amount) VALUES(?,?)',(self.clock(),840));db.commit()
         self.assertEqual(reserve(self.db,'3-1',80,self.clock()),0)
         with self.assertRaises(ValueError):reserve(self.db,'1-1',80,self.clock())
     def test_pagination_commits_cells_and_offset_together(self):

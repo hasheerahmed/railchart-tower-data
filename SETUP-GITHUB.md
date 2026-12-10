@@ -21,7 +21,9 @@ In the new repository open **Settings → Secrets and variables → Actions → 
 
 Save it. Never commit the `.env` file or paste this value into chat.
 
-Optional later: `OPENCELLID_API_KEYS_JSON` accepts a JSON list of credentials. It only replaces an invalid credential; all keys share the same conservative 1,000-request rolling daily budget. It does not combine free accounts to bypass provider limits. Request an increased allowance from OpenCellID before changing the budget.
+For the user's confirmed separate-account contributors, use **`OPENCELLID_ACCOUNT_TOKENS`**, with one real token per line and one distinct account on each line. It has separate 1,000-credit rolling budgets, fair scheduling and owner-specific cooldowns. See [the full instructions](AUDIT-AND-TOKENS.md). No quotes, commas, brackets or labels are needed. The setting is picked up by the next scheduled/manual run, without reinitialising.
+
+The legacy `OPENCELLID_API_KEYS_JSON` still accepts multiple keys belonging to **one account**, which share one budget and only provide invalid-key replacement. It is not the correct setting for twenty separate contributors. The new multiline setting takes precedence if supplied.
 
 ## 3. Activate once
 
@@ -29,7 +31,7 @@ Open **Actions → Collect railway cell data → Run workflow**. On this **first
 
 Leave initialise unticked for subsequent manual runs. Hourly runs are automatic. A lost or unreadable checkpoint intentionally stops collection instead of silently resetting its quota. Existing immutable checkpoint releases allow recovery.
 
-The initial run imports the supplied public bootstrap, including the previous request history and collected records. It durably reserves at most 80 requests before contacting OpenCellID. If it runs out early, it waits at least 24 hours (or longer if instructed by the provider), then resumes. An invalid secret requires correction; it is not retried indefinitely.
+The initial run imports the supplied public bootstrap, including the previous request history and collected records. It durably reserves at most 45 requests **per owner** before contacting OpenCellID. An early quota refusal pauses that owner for at least 24 hours (or longer if instructed by the provider), while other owners can continue. An invalid secret requires correction; it is not retried indefinitely.
 
 ## Where to see progress
 
@@ -37,6 +39,7 @@ The initial run imports the supplied public bootstrap, including the previous re
 - **Code → progress.json:** daily counts of completed/search areas and unique cell records.
 - **Releases → Collector progress:** `status.json` has the latest hourly counts, remaining reserved credits and retry/cooldown time (Unix timestamp).
 - **Releases → Latest tower atlas:** `latest.json` points at the validated downloadable database.
+- **Releases → Request audit YYYY-MM-DD:** compressed CSV/JSONL for every newly recorded request, an IST-day summary and the full area-state inventory. [Details and file names](AUDIT-AND-TOKENS.md).
 
 No phone movement, traveller identifiers, raw phone observations or API keys are published by this collector. Public cell records are licensed OpenCellID data; queue boxes identify the planned railway search corridor, not a user's location.
 
@@ -45,7 +48,7 @@ No phone movement, traveller identifiers, raw phone observations or API keys are
 1. Restores the last saved checkpoint from GitHub Releases; download/hash/schema errors stop safely.
 2. Searches non-overlapping rectangles smaller than 4 km² around a **10 km corridor on each side** of the supplied tracks. Train **12629, Yesvantpur → Pune** is prioritised, followed by the supplied national geometry. Pagination includes every radio technology returned by the API.
 3. Commits each successful page and its next offset together. Temporary failures use increasing delays (10 seconds, 1 minute, 5 minutes, 15 minutes); after five failures that page waits a day. Retries happen in later scheduled batches when due; no runner waits just to consume time. Five consecutive temporary errors pause the whole service for at least 15 minutes.
-4. Accounts for all attempts, including failed requests, within a shared rolling 1,000-credit allowance. Each batch reserves up to 80 credits in the remote checkpoint **before** requests start. Unused reserved credits are conservatively retained for 24 hours; this sacrifices some throughput so a crashed runner cannot spend the same allowance twice.
+4. Accounts for all attempts, including failed requests, within a rolling 1,000-credit allowance **per distinct owner**. Each hourly batch reserves up to 45 credits per owner in the remote checkpoint **before** requests start. All calls are sequential, at most two starts per second globally, with a 15-minute worker deadline. Unused reserved credits are conservatively retained for 24 hours so a crashed runner cannot spend the same allowance twice. Twenty permitted, available accounts provide a combined ceiling of 20,000/day; actual throughput can be lower.
 5. Saves progress on normal completion or a handled failure. Even a force-killed run leaves its pre-reserved credits saved; up to one batch of pages may need repeating after a hard crash.
 6. Once daily at about **08:53 IST**, or after a manual run, builds a validated 10 km SQLite atlas and publishes it under an immutable version. Failed builds retain the previous usable atlas. Completed search boxes become eligible for a new pass after 30 days; this does not make source measurements current.
 7. Keeps recent checkpoint snapshots and writes a real daily progress commit. This records repository activity; it is not just a blank keep-alive commit.

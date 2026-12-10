@@ -12,8 +12,8 @@ class CollectionError(Exception):pass
 
 class ProviderError(CollectionError):
     """Only fixed, safe diagnostics: provider messages can contain credentials."""
-    def __init__(self,kind,status=0,retry_after=0):
-        self.kind=kind;self.status=status;self.retry_after=retry_after
+    def __init__(self,kind,status=0,retry_after=0,code=0,reason='service_error'):
+        self.kind=kind;self.status=status;self.retry_after=retry_after;self.code=code;self.reason=reason
         super().__init__('OpenCellID '+kind+' response (HTTP '+str(status)+').')
 
 def retry_seconds(headers,now):
@@ -78,23 +78,35 @@ def fetch_page(key,bbox,offset,opener=None,now=None,radio=None):
     try:
         with (opener or urllib.request.build_opener(SameProvider())).open(request,timeout=25) as response:
             body=response.read(2000001)
-            if len(body)>2000000:raise ProviderError('invalid',200)
+            if len(body)>2000000:raise ProviderError('invalid',200,reason='oversize_response')
         data=json.loads(body)
     except urllib.error.HTTPError as error:
-        kind='quota' if error.code==429 else 'auth' if error.code in (401,403) else 'invalid' if error.code in (400,404,422) else 'temporary'
-        raise ProviderError(kind,error.code,retry_seconds(error.headers,now)) from None
-    except (OSError,ValueError):
-        raise ProviderError('temporary') from None
+        try:
+            failure=json.loads(error.read(65537));code=int(failure.get('code',0)) if isinstance(failure,dict) else 0
+        except (OSError,ValueError,TypeError,AttributeError):code=0
+        kind={7:'quota',2:'auth',3:'invalid',4:'access',5:'temporary',1:'temporary'}.get(code)
+        kind=kind or ('quota' if error.code==429 else 'auth' if error.code==401 else 'access' if error.code==403 else 'invalid' if error.code in (400,404,422) else 'temporary')
+        raise ProviderError(kind,error.code,retry_seconds(error.headers,now),code,'http_error') from None
+    except urllib.error.URLError as error:
+        raise ProviderError('temporary',reason='network_timeout' if isinstance(error.reason,TimeoutError) else 'network_error') from None
+    except TimeoutError:
+        raise ProviderError('temporary',reason='network_timeout') from None
+    except OSError:
+        raise ProviderError('temporary',reason='network_error') from None
+    except ValueError:
+        raise ProviderError('temporary',reason='unreadable_response') from None
     if not isinstance(data,dict) or not isinstance(data.get('cells'),list) or data.get('error') or str(data.get('code','0')) not in ('0',''):
         # Error responses may echo the API key. Never print/store their messages.
         code=str(data.get('code','')) if isinstance(data,dict) else ''
-        raise ProviderError({'7':'quota','2':'auth','3':'invalid'}.get(code,'temporary'),200)
-    if len(data['cells'])>50:raise ProviderError('invalid',200)
+        raise ProviderError({'7':'quota','2':'auth','3':'invalid','4':'access'}.get(code,'temporary'),200,code=int(code) if code.isdigit() else 0,reason='provider_error')
+    if len(data['cells'])>50:raise ProviderError('invalid',200,reason='invalid_page')
     return data['cells']
 
 def normalise(row):
     try:
-        radio=row['radio'];mcc=int(row['mcc']);mnc=int(row['mnc']);area=int(row.get('lac',row.get('tac')));cell=int(row['cellid'])
+        radio=row['radio'];mcc=int(row['mcc']);mnc=int(row['mnc']);cell=int(row['cellid'])
+        tac=int(row.get('tac') or 0)
+        area=tac if radio in ('LTE','NR') and tac>0 else int(row.get('lac',row.get('tac')))
         lat=float(row['lat']);lng=float(row['lon']);radius=float(row.get('range') or 0)
         if radio not in ('GSM','UMTS','LTE','NR') or mcc not in (404,405) or not(0<=mnc<=999 and 0<=area<2147483647 and 0<=cell<9223372036854775807 and 6<=lat<=38 and 67<=lng<=99 and math.isfinite(radius)):return None
         # API documentation rounds Indian coordinates to two decimal places.

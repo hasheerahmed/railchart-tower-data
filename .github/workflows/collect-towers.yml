@@ -22,6 +22,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       OPENCELLID_API_KEY: ${{ secrets.OPENCELLID_API_KEY }}
       OPENCELLID_API_KEYS_JSON: ${{ secrets.OPENCELLID_API_KEYS_JSON }}
+      OPENCELLID_ACCOUNT_TOKENS: ${{ secrets.OPENCELLID_ACCOUNT_TOKENS }}
       RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +34,7 @@ jobs:
         env:
           OPENCELLID_API_KEY: ''
           OPENCELLID_API_KEYS_JSON: ''
+          OPENCELLID_ACCOUNT_TOKENS: ''
         run: python -m unittest discover -s tests
       - name: Restore durable state (never reset on a failed download)
         env:
@@ -43,16 +45,19 @@ jobs:
           else
             python -m pipeline.hosted restore
           fi
-      - name: Validate credentials and reserve at most 80 shared credits
+      - name: Validate accounts and reserve up to 45 credits per account
         run: |
-          python -c 'from pipeline.automate import keys; keys()'
-          python -m pipeline.automate reserve --run-id "$RUN_ID" --count 80
+          python -c 'from pipeline.automate import keys; [print("::add-mask::"+key) for key in keys()]'
+          python -m pipeline.automate reserve --run-id "$RUN_ID" --count 45
       - name: Persist reservation BEFORE contacting OpenCellID
         id: reserved
         run: python -m pipeline.hosted checkpoint --phase reserved
       - name: Collect due pages with retries and quota cooldowns
         id: worker
         run: python -m pipeline.automate work --run-id "$RUN_ID"
+      - name: Publish daily IST request audit and area inventory
+        if: always() && steps.reserved.outcome == 'success'
+        run: python -m pipeline.hosted audit
       - name: Save progress even if collection failed
         if: always() && steps.reserved.outcome == 'success'
         id: saved
@@ -73,9 +78,10 @@ jobs:
           # A real daily progress commit keeps repository activity visible. No raw records or secrets.
           python - <<'PY'
           import datetime,json,pathlib
+          from pipeline.audit import day
           value=json.load(open('output/status.json'))
           value.pop('checkedAt',None)
-          value['day']=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+          value['day']=day(datetime.datetime.now(datetime.timezone.utc).timestamp())
           target=pathlib.Path('progress.json')
           old=json.loads(target.read_text()) if target.exists() else {}
           if old.get('day')!=value['day']: target.write_text(json.dumps(value,indent=2)+'\n')
