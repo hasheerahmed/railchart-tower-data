@@ -1,19 +1,35 @@
 {
-  "schema": 1,
-  "state": "collecting",
+  "schema": 2,
+  "state": "quota_cooldown",
   "areas": {
-    "complete": 9,
-    "pending": 484598
+    "complete": 16,
+    "pending": 484590,
+    "retry": 1
   },
   "totalAreas": 484607,
   "priorityAreas": 6455,
-  "uniqueCells": 5357,
-  "reservedCreditsLast24h": 758,
-  "remainingCredits": 242,
-  "resumeAfter": null,
+  "uniqueCells": 9168,
+  "reservedCreditsLast24h": 883,
+  "remainingCredits": 117,
+  "activeAccounts": 1,
+  "perAccount": [
+    {
+      "id": "primary",
+      "label": "Primary account",
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 883,
+      "remainingCredits": 117,
+      "resumeAfter": 1797018430.8291423
+    }
+  ],
+  "perAccountDailyLimit": 1000,
+  "availableCredits": 0,
+  "resumeAfter": 1797018430.8291423,
+  "auditStartedAt": 1796932030.5374682,
+  "retainedRequestAudits": 1,
   "corridorKm": 10,
   "coverageComplete": false,
   "observationAge": "Unknown when provider timestamps are absent",
-  "lastSuccessfulRequest": 1796928885.226014,
-  "day": "2026-12-10"
+  "lastSuccessfulRequest": 1796929055.4714215,
+  "day": "2026-12-11"
 }
