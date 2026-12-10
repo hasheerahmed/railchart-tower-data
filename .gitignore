@@ -1,6 +1,7 @@
 data/
 output/
 .env
+/access token.txt
 __pycache__/
 *.db
 *.db.gz
