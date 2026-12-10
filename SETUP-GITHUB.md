@@ -2,7 +2,7 @@
 
 This project uses GitHub's computers. Your laptop, the RailChart website and Supabase are not required for scheduled cell-data collection.
 
-**Current deployment:** [hasheerahmed/railchart-tower-data](https://github.com/hasheerahmed/railchart-tower-data) is already uploaded, initialised and active. Its first normal remote-checkpoint resume also succeeded. The existing credential is stored in Actions Secrets. No further initialisation is needed; use an ordinary manual run if needed. The instructions below remain available for recovery or a separate future installation.
+**Current deployment:** [hasheerahmed/railchart-tower-data](https://github.com/hasheerahmed/railchart-tower-data) is already uploaded, initialised and active. Its first normal remote-checkpoint resume also succeeded. The 20-account pool is stored in `OPENCELLID_ACCOUNT_TOKENS` and was verified on 11 December 2026: all 20 accounts succeeded in a three-request-per-account test. The earlier single credential remains stored but is inactive while the multiline pool is configured. No further initialisation is needed; use an ordinary manual run if needed. The instructions below remain available for recovery or a separate future installation.
 
 ## 1. Create the separate repository
 

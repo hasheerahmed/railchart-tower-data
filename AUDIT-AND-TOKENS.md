@@ -50,7 +50,7 @@ For a short account connection check, choose **3** under `requests_per_account`;
 
 This new multiline secret takes precedence over the earlier single-key/JSON setting. Each token is shown only as an account alias in reports. A persistent credential-to-owner registry prevents reordering or repeating a known key from resetting its allowance. Replacing an owner's key requires preserving that owner's identity/budget; do not represent two keys from the same owner as two separate contributors.
 
-The ignored local `access token.txt` currently has 8 distinct tokens; it is not automatically uploaded. Add the remaining tokens directly to the GitHub secret, or complete that local file one token per line for a later encrypted upload. Do not upload the file through GitHub's Code tab.
+The GitHub multiline secret now contains 20 working accounts, verified on 11 December 2026. The ignored local `access token.txt` contains only 8 tokens and is not automatically synchronised; the GitHub secret is the operational configuration. Do not upload the local file through GitHub's Code tab.
 
 ## Pacing and daily limits
 
@@ -62,7 +62,7 @@ The ignored local `access token.txt` currently has 8 distinct tokens; it is not 
 - Credits are reserved in the remote checkpoint before calls begin. Unused reserved credits remain charged conservatively for 24 hours, so a hard crash cannot spend the same allowance twice.
 - Unvisited/unfinished areas are processed before old completed-area refreshes, so pilot refreshes cannot indefinitely starve the first national pass.
 
-Only the existing single account is active until the new multiline secret is saved. No new initialisation is needed and saving the secret does not start a second concurrent collector; the workflow's concurrency group serialises runs.
+The 20-account pool is active. Its [bounded connection test](https://github.com/hasheerahmed/railchart-tower-data/actions/runs/48639081893) completed successfully: 60 HTTP-200 successful responses across all 20 accounts, with no failed requests in that run. No new initialisation is needed and saving the secret does not start a second concurrent collector; the workflow's concurrency group serialises runs.
 
 ## Documentation used for response handling
 
