@@ -46,6 +46,8 @@ The user confirmed that these are **20 different OpenCellID accounts**. This set
 4. Add all 20 lines and click **Add secret**. If the secret already exists, edit its value instead. Never create a public repository file containing tokens or paste them into chat.
 5. The next hourly run automatically uses the configured accounts. For an immediate run, open [Actions](https://github.com/hasheerahmed/railchart-tower-data/actions) → **Collect railway cell data → Run workflow**, leaving **initialise unticked**.
 
+For a short account connection check, choose **3** under `requests_per_account`; choose **45** for a normal manual batch. The scheduled hourly batches always default to 45. All choices still respect each owner's remaining budget/cooldown and the global request pacing.
+
 This new multiline secret takes precedence over the earlier single-key/JSON setting. Each token is shown only as an account alias in reports. A persistent credential-to-owner registry prevents reordering or repeating a known key from resetting its allowance. Replacing an owner's key requires preserving that owner's identity/budget; do not represent two keys from the same owner as two separate contributors.
 
 The ignored local `access token.txt` currently has 8 distinct tokens; it is not automatically uploaded. Add the remaining tokens directly to the GitHub secret, or complete that local file one token per line for a later encrypted upload. Do not upload the file through GitHub's Code tab.

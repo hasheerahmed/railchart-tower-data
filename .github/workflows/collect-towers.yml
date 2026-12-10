@@ -8,6 +8,14 @@ on:
         description: 'FIRST RUN ONLY: initialise from the supplied safe bootstrap'
         type: boolean
         default: false
+      requests_per_account:
+        description: '3 for an account connection check; 45 for a normal batch'
+        type: choice
+        default: '45'
+        options:
+          - '3'
+          - '10'
+          - '45'
 permissions:
   contents: write
 concurrency:
@@ -24,6 +32,7 @@ jobs:
       OPENCELLID_API_KEYS_JSON: ${{ secrets.OPENCELLID_API_KEYS_JSON }}
       OPENCELLID_ACCOUNT_TOKENS: ${{ secrets.OPENCELLID_ACCOUNT_TOKENS }}
       RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+      REQUESTS_PER_ACCOUNT: ${{ inputs.requests_per_account || '45' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,10 +54,10 @@ jobs:
           else
             python -m pipeline.hosted restore
           fi
-      - name: Validate accounts and reserve up to 45 credits per account
+      - name: Validate accounts and reserve the paced batch
         run: |
           python -c 'from pipeline.automate import keys; [print("::add-mask::"+key) for key in keys()]'
-          python -m pipeline.automate reserve --run-id "$RUN_ID" --count 45
+          python -m pipeline.automate reserve --run-id "$RUN_ID" --count "$REQUESTS_PER_ACCOUNT"
       - name: Persist reservation BEFORE contacting OpenCellID
         id: reserved
         run: python -m pipeline.hosted checkpoint --phase reserved
