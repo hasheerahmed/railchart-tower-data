@@ -155,6 +155,15 @@ class AuditAccounts(unittest.TestCase):
         with patch('pipeline.hosted.gh',side_effect=gh),patch('pipeline.hosted.keys',return_value=['fixture-only-key']):
             with self.assertRaises(RuntimeError):publish_audits(self.path,self.folder/'published',self.now)
         with closing(connect(self.path)) as db:self.assertEqual(db.execute('SELECT count(*) FROM audit_archives').fetchone()[0],0)
+    def test_retention_does_not_overwrite_a_closed_days_historical_area_snapshot(self):
+        self.batch('1-1',lambda *args:[],[self.owners[0]],count=1)
+        calls=[]
+        def gh(*args,**kwargs):calls.append(args);return SimpleNamespace(returncode=0)
+        with patch('pipeline.hosted.gh',side_effect=gh),patch('pipeline.hosted.keys',return_value=['fixture-only-key']):
+            publish_audits(self.path,self.folder/'published',self.now)
+            calls.clear();publish_audits(self.path,self.folder/'published',self.now+9*86400)
+        self.assertFalse(any('areas-2026-12-11.csv.gz' in ' '.join(args) for args in calls))
+        with closing(connect(self.path)) as db:self.assertEqual(db.execute('SELECT count(*) FROM requests').fetchone()[0],0)
     def test_only_unchanged_verified_old_audits_are_pruned(self):
         self.now-=10*86400;self.batch('1-1',lambda *args:[],[self.owners[0]],count=1)
         date=audit.day(self.now)

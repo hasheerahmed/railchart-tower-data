@@ -50,13 +50,14 @@ def export_day(db,date,folder):
     report.write_text(f"# Request audit — {date} (IST)\n\nRequests recorded: **{records}**. Results: `{dict(counts)}`.\n\nThe CSV and JSONL include request IDs, account aliases, rectangle corners/centre, offsets, retry links, response times, HTTP/provider codes, returned/accepted/new counts, and retry/cooldown times. API keys and raw provider messages are excluded.\n\n`areas-{date}.csv.gz` is the latest full area inventory for this day. `complete` means every API page was searched, not verified mobile-service coverage. Other states expose missing/unfinished areas and their next offsets. Earlier calls cannot be reconstructed. A force-killed runner can lose results after its last checkpoint; consult the safe REQUEST_AUDIT lines in Actions, and never treat an unconfirmed outcome as success.\n",encoding='utf-8')
     return summary,[json_path,csv_path,summary_path,report]
 
-def export_areas(db,date,folder):
+def export_areas(db,date,folder,now=None):
     path=Path(folder)/f'areas-{date}.csv.gz'
+    captured=stamp(time.time() if now is None else now)
     with gzip.open(path,'wt',encoding='utf-8',newline='',compresslevel=5) as output:
-        writer=csv.writer(output);writer.writerow(['area_id','south','west','north','east','state','next_offset','retry_count','page_attempt','next_attempt_ist','last_error','successful_pages','returned_records','last_success_ist','priority','legacy_progress_without_request_audit'])
+        writer=csv.writer(output);writer.writerow(['area_id','south','west','north','east','state','next_offset','retry_count','page_attempt','next_attempt_ist','last_error','successful_pages','returned_records','last_success_ist','priority','legacy_progress_without_request_audit','snapshot_ist'])
         for row in db.execute('SELECT * FROM jobs ORDER BY priority,id'):
             legacy=not row['last_success_at'] and (row['state']=='complete' or row['offset']>0)
-            writer.writerow([row['id'],*row['bbox'].split(','),row['state'],row['offset'],row['attempts'],row['page_attempt'],stamp(row['next_at']),row['error'],'' if legacy else row['successful_pages'],'' if legacy else row['returned_records'],stamp(row['last_success_at']),row['priority'],legacy])
+            writer.writerow([row['id'],*row['bbox'].split(','),row['state'],row['offset'],row['attempts'],row['page_attempt'],stamp(row['next_at']),row['error'],'' if legacy else row['successful_pages'],'' if legacy else row['returned_records'],stamp(row['last_success_at']),row['priority'],legacy,captured])
     return path
 
 def prune_archived(db,now=None):

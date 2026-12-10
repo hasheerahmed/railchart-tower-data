@@ -134,7 +134,9 @@ def publish_audits(path='data/collector.sqlite',output='output/audits',now=None)
             old=db.execute('SELECT records,sha256 FROM audit_archives WHERE day=?',(date,)).fetchone()
             archive_due=date<audit.day(now-7*86400)
             if old and old[0]==summary['requests'] and old[1]==summary['recordSha256'] and not archive_due:continue
-            files.append(audit.export_areas(db,date,folder))
+            # Preserve a closed day's historical inventory when renewing its archive before pruning.
+            if date==today or old is None or old[0]!=summary['requests'] or old[1]!=summary['recordSha256']:
+                files.append(audit.export_areas(db,date,folder,now))
             for file in files:
                 raw=file.read_bytes()
                 if file.suffix=='.gz':raw=gzip.decompress(raw)
