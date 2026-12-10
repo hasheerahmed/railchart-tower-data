@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "state": "collecting",
+  "areas": {
+    "complete": 9,
+    "pending": 484598
+  },
+  "totalAreas": 484607,
+  "priorityAreas": 6455,
+  "uniqueCells": 5357,
+  "reservedCreditsLast24h": 758,
+  "remainingCredits": 242,
+  "resumeAfter": null,
+  "corridorKm": 10,
+  "coverageComplete": false,
+  "observationAge": "Unknown when provider timestamps are absent",
+  "lastSuccessfulRequest": 1796928885.226014,
+  "day": "2026-12-10"
+}
