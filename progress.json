@@ -2,12 +2,12 @@
   "schema": 2,
   "state": "collecting",
   "areas": {
-    "complete": 1739,
-    "pending": 482868
+    "complete": 2588,
+    "pending": 482019
   },
   "totalAreas": 484607,
   "priorityAreas": 6455,
-  "uniqueCells": 68497,
+  "uniqueCells": 73730,
   "reservedCreditsLast24h": 1800,
   "remainingCredits": 18200,
   "activeAccounts": 20,
@@ -177,10 +177,10 @@
   "availableCredits": 18200,
   "resumeAfter": null,
   "auditStartedAt": 1796932030.5374682,
-  "retainedRequestAudits": 2761,
+  "retainedRequestAudits": 3661,
   "corridorKm": 10,
   "coverageComplete": false,
   "observationAge": "Unknown when provider timestamps are absent",
-  "lastSuccessfulRequest": 1797046711.8515022,
-  "day": "2026-12-12"
+  "lastSuccessfulRequest": 1797105585.8771746,
+  "day": "2026-12-13"
 }
