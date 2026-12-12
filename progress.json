@@ -1,35 +1,186 @@
 {
   "schema": 2,
-  "state": "quota_cooldown",
+  "state": "collecting",
   "areas": {
-    "complete": 16,
-    "pending": 484590,
-    "retry": 1
+    "complete": 1739,
+    "pending": 482868
   },
   "totalAreas": 484607,
   "priorityAreas": 6455,
-  "uniqueCells": 9168,
-  "reservedCreditsLast24h": 883,
-  "remainingCredits": 117,
-  "activeAccounts": 1,
+  "uniqueCells": 68497,
+  "reservedCreditsLast24h": 1800,
+  "remainingCredits": 18200,
+  "activeAccounts": 20,
   "perAccount": [
     {
-      "id": "primary",
-      "label": "Primary account",
-      "state": "quota_cooldown",
-      "reservedCreditsLast24h": 883,
-      "remainingCredits": 117,
-      "resumeAfter": 1797018430.8291423
+      "id": "a_d7820316ad276b63",
+      "label": "Account 01",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_6926b1c544d83cc9",
+      "label": "Account 02",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_c6ea59c6f25c5142",
+      "label": "Account 03",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_81842c6e9e90ad7c",
+      "label": "Account 04",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_08a193cbdcf04363",
+      "label": "Account 05",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_d64a6d8f144219a6",
+      "label": "Account 06",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_3b130aaa7b66cee0",
+      "label": "Account 07",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_e980b363040c7c3e",
+      "label": "Account 08",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_a44e4923426a6b8d",
+      "label": "Account 09",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_5a3276a185999e59",
+      "label": "Account 10",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_93ccd24c3a7cfd53",
+      "label": "Account 11",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_fbf139d3f0e1fca8",
+      "label": "Account 12",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_aff11ad058902d2d",
+      "label": "Account 13",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_e6969fd0c2639051",
+      "label": "Account 14",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_19d9ad118dc1766f",
+      "label": "Account 15",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_019307acf0473d0a",
+      "label": "Account 16",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_9bcb3c65ecc23d02",
+      "label": "Account 17",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_290affb12e4f8543",
+      "label": "Account 18",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_ff9dca15ea31a843",
+      "label": "Account 19",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
+    },
+    {
+      "id": "a_15b328f05d33703b",
+      "label": "Account 20",
+      "state": "collecting",
+      "reservedCreditsLast24h": 90,
+      "remainingCredits": 910,
+      "resumeAfter": 0.0
     }
   ],
   "perAccountDailyLimit": 1000,
-  "availableCredits": 0,
-  "resumeAfter": 1797018430.8291423,
+  "availableCredits": 18200,
+  "resumeAfter": null,
   "auditStartedAt": 1796932030.5374682,
-  "retainedRequestAudits": 1,
+  "retainedRequestAudits": 2761,
   "corridorKm": 10,
   "coverageComplete": false,
   "observationAge": "Unknown when provider timestamps are absent",
-  "lastSuccessfulRequest": 1796929055.4714215,
-  "day": "2026-12-11"
+  "lastSuccessfulRequest": 1797046711.8515022,
+  "day": "2026-12-12"
 }
