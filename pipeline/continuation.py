@@ -1,5 +1,5 @@
 """Bounded batch continuation when GitHub's best-effort cron misses events."""
-import argparse,json,os,tempfile,time
+import argparse,json,os,re,tempfile,time,traceback
 from contextlib import closing
 from datetime import datetime,timezone
 from pathlib import Path
@@ -31,11 +31,15 @@ def start_next(path,run_id,depth,count,now=None):
     # A queued successor must use fresh main and restore the just-published checkpoint.
     repo=os.environ['GITHUB_REPOSITORY']
     branch=gh('api',f'repos/{repo}','--jq','.default_branch').stdout.strip()
-    payload=json.dumps({'ref':branch,'inputs':{'initialise':False,'requests_per_account':'45','continue_collection':True,'continuation_depth':depth+1}})
+    # The REST endpoint requires a string for a workflow's number input.
+    payload=json.dumps({'ref':branch,'inputs':{'initialise':False,'requests_per_account':'45','continue_collection':True,'continuation_depth':str(depth+1)}})
     # gh's --input filename avoids shell quoting and never includes account tokens.
     with tempfile.TemporaryDirectory() as folder:
         request=Path(folder)/'dispatch.json';request.write_text(payload,encoding='utf-8')
-        gh('api','--method','POST',f'repos/{repo}/actions/workflows/collect-towers.yml/dispatches','--input',str(request))
+        result=gh('api','--method','POST',f'repos/{repo}/actions/workflows/collect-towers.yml/dispatches','--input',str(request),check=False)
+        if result.returncode:
+            match=re.search(r'HTTP (\d{3})',result.stderr or '')
+            raise RuntimeError('Successor dispatch HTTP '+(match.group(1) if match else 'unknown'))
     print('Next paced batch dispatched; continuation depth',depth+1)
     return True
 
@@ -69,8 +73,10 @@ def main():
             if destination:=os.environ.get('GITHUB_OUTPUT'):
                 with open(destination,'a',encoding='utf-8') as output:output.write('needed='+str(due).lower()+'\n')
             print('Atlas build needed:',due)
-    except Exception:
-        print('Batch continuation/atlas check stopped safely; no credentials logged.');return 1
+    except Exception as error:
+        frame=traceback.extract_tb(error.__traceback__)[-1]
+        code=re.search(r'Successor dispatch HTTP (\d{3}|unknown)',str(error))
+        print(f'Batch continuation/atlas check stopped safely [{type(error).__name__} at {Path(frame.filename).name}:{frame.lineno}]'+(' '+code.group(0) if code else '')+'; no credentials logged.');return 1
     return 0
 
 

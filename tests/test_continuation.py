@@ -41,7 +41,7 @@ class ContinuationTests(unittest.TestCase):
             return SimpleNamespace(stdout='main\n',returncode=0)
         with patch.dict('os.environ',{'GITHUB_REPOSITORY':'example/towers'}),patch('pipeline.continuation.gh',side_effect=fake),redirect_stdout(io.StringIO()):
             self.assertTrue(start_next(self.path,'1-1',2,45,self.now))
-        self.assertEqual(sent,[{'ref':'main','inputs':{'initialise':False,'requests_per_account':'45','continue_collection':True,'continuation_depth':3}}])
+        self.assertEqual(sent,[{'ref':'main','inputs':{'initialise':False,'requests_per_account':'45','continue_collection':True,'continuation_depth':'3'}}])
     def test_daily_atlas_refresh_does_not_depend_on_a_particular_cron_hour(self):
         now=datetime(2026,12,13,6,tzinfo=timezone.utc).timestamp()
         self.assertTrue(needs_atlas(None,now))
