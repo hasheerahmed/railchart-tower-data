@@ -28,11 +28,18 @@ def start_next(path,run_id,depth,count,now=None):
     allowed,reason=decision(path,run_id,depth,count,now)
     if not allowed:
         print('Continuation stopped:',reason);return False
+    dispatch_batch(depth+1)
+    print('Next paced batch dispatched; continuation depth',depth+1)
+    return True
+
+
+def dispatch_batch(depth=0):
+    if not 0<=depth<=MAX_DEPTH:raise ValueError('Invalid continuation depth.')
     # A queued successor must use fresh main and restore the just-published checkpoint.
     repo=os.environ['GITHUB_REPOSITORY']
     branch=gh('api',f'repos/{repo}','--jq','.default_branch').stdout.strip()
     # The REST endpoint requires a string for a workflow's number input.
-    payload=json.dumps({'ref':branch,'inputs':{'initialise':False,'requests_per_account':'45','continue_collection':True,'continuation_depth':str(depth+1)}})
+    payload=json.dumps({'ref':branch,'inputs':{'initialise':False,'requests_per_account':'45','continue_collection':True,'continuation_depth':str(depth)}})
     # gh's --input filename avoids shell quoting and never includes account tokens.
     with tempfile.TemporaryDirectory() as folder:
         request=Path(folder)/'dispatch.json';request.write_text(payload,encoding='utf-8')
@@ -40,8 +47,6 @@ def start_next(path,run_id,depth,count,now=None):
         if result.returncode:
             match=re.search(r'HTTP (\d{3})',result.stderr or '')
             raise RuntimeError('Successor dispatch HTTP '+(match.group(1) if match else 'unknown'))
-    print('Next paced batch dispatched; continuation depth',depth+1)
-    return True
 
 
 def needs_atlas(meta,now=None,force=False):

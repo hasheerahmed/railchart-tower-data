@@ -10,6 +10,8 @@ This directory is a standalone Git repository, published at [hasheerahmed/railch
 
 **[Setup and recovery instructions](SETUP-GITHUB.md)** describe checkpoint recovery, quota cooldowns and the daily app database. Initialisation and a subsequent normal remote-checkpoint resume have both passed. [Collector progress](https://github.com/hasheerahmed/railchart-tower-data/releases/tag/collector-state) holds the latest status/checkpoint pointer; [latest](https://github.com/hasheerahmed/railchart-tower-data/releases/tag/latest) holds the app download pointer. Supabase is **not required** and remains unconfigured.
 
+An additional daily watchdog checks at **03:00 IST and every four hours thereafter**. It restarts an idle eligible collector and leaves an active one alone. Daily audit releases contain a completion report that requires real successful requests from every account, rather than marking reserved/failed requests as success. [Daily check and completion rules](AUTOMATION-RELIABILITY.md#daily-completion-check-and-recovery).
+
 The hosted workflow is `.github/workflows/collect-towers.yml`. It replaces the previous seed-only daily workflow. Collection prioritises 12629 Yesvantpur–Pune and then the supplied national geometry, within **10 km on each side**. Initial licensed records, geometry and the precomputed search queue are in `bootstrap`; credentials and private phone observations are excluded. Source provenance is in [DATA-LICENSES.md](DATA-LICENSES.md). The historical/manual setup notes below describe earlier components; follow SETUP-GITHUB.md for the current automatic collector.
 
 ## Current data limitation

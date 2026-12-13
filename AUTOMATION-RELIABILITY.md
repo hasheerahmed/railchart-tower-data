@@ -34,3 +34,13 @@ These percentages describe searched rectangles, not railway kilometres or verifi
 ## Live recovery proof
 
 [Run 49079880076](https://github.com/hasheerahmed/railchart-tower-data/actions/runs/49079880076) completed successfully with 900 successful requests from twenty accounts. It automatically dispatched [run 49080608464](https://github.com/hasheerahmed/railchart-tower-data/actions/runs/49080608464), rather than waiting for a cron trigger. As of its 12:42 IST checkpoint, 12629 was 54.78% complete and 16381 was 43.48% complete. [Validation details](VALIDATION.md).
+
+## Daily completion check and recovery
+
+The separate **Daily collection completion and recovery check** workflow is scheduled at **03:00, 07:00, 11:00, 15:00, 19:00 and 23:00 IST**. These are best-effort GitHub start times. The 03:00 check starts collection if it is idle and eligible; subsequent checks restart it if it stopped with unfinished work and usable allowance. A collector that is already running or queued is left alone.
+
+This read-only watchdog restores the latest durable snapshot, checks the actual daily request outcomes and active/queued collector runs, and writes a human-readable Actions job summary. It cannot reset account credits, overwrite the shared checkpoint, or overwrite a newer batch's daily report. It needs only GitHub read/dispatch permission and receives no OpenCellID tokens.
+
+After each normal batch, the daily audit release additionally receives `completion-YYYY-MM-DD.json` and `completion-YYYY-MM-DD.md`. **Today's automation completed** is set only when **each of the twenty active accounts has 1,000 audited successful requests in that IST calendar day**. A full attempt allowance with failures or uncertain results does not qualify. Reports expose successful, failed and unconfirmed requests separately, plus the remaining rolling allowance.
+
+Failed requests and crash-safe unused reservations still consume allowance. The provider's rolling 24-hour limits do not reset at 03:00. Consequently, an incomplete day may correctly wait for allowance or a provider cooldown rather than sending forbidden extra retries. If all planned areas have been searched, the report says so instead of wasting calls to reach a numerical target. A full allowance usually takes several hours to process; there is no guaranteed fixed stop time.

@@ -54,6 +54,8 @@ The GitHub multiline secret now contains 20 working accounts, verified on 11 Dec
 
 ## Pacing and daily limits
 
+Daily watchdog checks run at **03:00, 07:00, 11:00, 15:00, 19:00 and 23:00 IST**. The same daily audit release contains `completion-YYYY-MM-DD.md` (readable report) and `.json`. A completed marker requires 1,000 actual successes from each active account; failed attempts and reservations are never counted as successful work. See [daily recovery details](AUTOMATION-RELIABILITY.md#daily-completion-check-and-recovery).
+
 - Successful normal batches dispatch a successor while unfinished areas and usable allowance remain. Recovery cron wake-ups use minutes `17,47` UTC (**XX:47 and XX:17 IST**). Continuations stop after 32 successors, zero progress, no due unfinished work, exhausted allowance, or cooldown. No runner sleeps waiting for the next hour. [Scheduling diagnosis](AUTOMATION-RELIABILITY.md).
 - Each run reserves **up to 45 credits per account**, clipped by that account's remaining rolling 24-hour allowance. With 20 accounts, that is up to 900 requests in a run, not 20,000 at once.
 - Requests are sequential, with at least **0.5 seconds between starts globally**. Account selection rotates fairly. Worker runtime is bounded to 15 minutes; the job timeout is 40 minutes.

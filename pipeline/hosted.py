@@ -153,6 +153,8 @@ def publish_audits(path='data/collector.sqlite',output='output/audits',now=None)
             gh('release','edit',tag,'--notes-file',str(folder/f'README-{date}.md'))
             with db:db.execute('INSERT OR REPLACE INTO audit_archives VALUES(?,?,?,?)',(date,summary['requests'],summary['recordSha256'],now))
         with db:audit.prune_archived(db,now)
+    from pipeline.daily import publish as publish_daily
+    publish_daily(path,output,now)
 
 def checkpoint(phase):
     run_id=os.environ['GITHUB_RUN_ID'];attempt=os.environ['GITHUB_RUN_ATTEMPT']
