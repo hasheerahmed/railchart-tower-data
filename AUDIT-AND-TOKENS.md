@@ -44,7 +44,7 @@ The user confirmed that these are **20 different OpenCellID accounts**. This set
    ```
 
 4. Add all 20 lines and click **Add secret**. If the secret already exists, edit its value instead. Never create a public repository file containing tokens or paste them into chat.
-5. The next hourly run automatically uses the configured accounts. For an immediate run, open [Actions](https://github.com/hasheerahmed/railchart-tower-data/actions) → **Collect railway cell data → Run workflow**, leaving **initialise unticked**.
+5. The next collection run automatically uses the configured accounts. For an immediate run, open [Actions](https://github.com/hasheerahmed/railchart-tower-data/actions) → **Collect railway cell data → Run workflow**, leaving **initialise unticked**.
 
 For a short account connection check, choose **3** under `requests_per_account`; choose **45** for a normal manual batch. Scheduled and continued normal batches default to 45. Three- and ten-request connection checks never continue automatically. All choices still respect each owner's remaining budget/cooldown and the global request pacing.
 

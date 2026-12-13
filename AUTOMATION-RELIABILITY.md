@@ -30,3 +30,7 @@ Validation on a copy of the live checkpoint:
 There are 293 shared boxes, all already complete at this snapshot. Unique prioritised boxes increase from 6,455 to 8,669. Of 2,214 newly prioritised boxes, 2,213 already existed as national jobs and one is newly added. The total queue becomes 484,608 boxes. All 73,730 cell records and credit history were preserved in the validation copy. `collector-state/status.json` now reports each priority route separately.
 
 These percentages describe searched rectangles, not railway kilometres or verified mobile coverage.
+
+## Live recovery proof
+
+[Run 49079880076](https://github.com/hasheerahmed/railchart-tower-data/actions/runs/49079880076) completed successfully with 900 successful requests from twenty accounts. It automatically dispatched [run 49080608464](https://github.com/hasheerahmed/railchart-tower-data/actions/runs/49080608464), rather than waiting for a cron trigger. As of its 12:42 IST checkpoint, 12629 was 54.78% complete and 16381 was 43.48% complete. [Validation details](VALIDATION.md).
