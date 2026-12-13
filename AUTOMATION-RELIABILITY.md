@@ -1,0 +1,32 @@
+# Scheduling diagnosis and two priority corridors — 13 December 2026
+
+## What was established
+
+GitHub's workflow history contained only three `schedule` runs between activation on December 11 IST and inspection at approximately 12:01 IST on December 13. They all succeeded. Missing hourly slots had no queued, failed, or cancelled run in the returned history. The workflow was active on default branch `main`, with the valid cron `23 * * * *`. Recent normal batches used all 900 reserved requests, all twenty configured accounts were usable, and 18,200 credits remained available in the last checkpoint. Neither quota exhaustion, long jobs, an inactive workflow nor a collection exception explains those missing starts.
+
+The demonstrated failure is **delivery of scheduled triggers before collection starts**. GitHub does not expose an internal reason for an event that never produced a run, so a specific infrastructure cause is not claimed. GitHub documents that scheduled runs may be delayed or dropped: [schedule reference](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Only GitHub Support can confirm its internal event-delivery history.
+
+## Recovery implemented
+
+- Successful normal batches dispatch their successor after saving the checkpoint and audit. GitHub documents `workflow_dispatch` as an exception that creates a run using `GITHUB_TOKEN`: [token documentation](https://docs.github.com/en/actions/concepts/security/github_token). The workflow uses repository-scoped `actions: write`; no extra personal token is stored.
+- Recovery cron was refreshed to `17,47 * * * *`, rather than relying on one hourly trigger. This also refreshes the schedule's associated actor to the current authenticated committer. GitHub still cannot guarantee delivery.
+- Calls remain sequential, at least 0.5 seconds between starts, with at most 45 reserved credits per account per batch and a 15-minute collection deadline. Shared concurrency prevents overlapping collectors.
+- Each continuation restores the checkpoint and preserves every owner's rolling 1,000-credit allowance. A chain stops after 32 successors, exhausted allowance/cooldown, no successful progress, no due unfinished areas, or workflow failure. Three/ten-request checks never continue. No runner sleeps waiting for another hour.
+- Atlas freshness is checked against its actual published UTC build date. A missed run at a particular hour no longer postpones the daily build. Continued batches do not repeatedly rebuild the same day's atlas.
+
+## Added 16381 Pune–Kalaburagi
+
+Railnet returned an ordered railway path through PUNE → DD → KWV → SUR → HG → AKOR → KLBG, with 375.593 km of geometry and 1,734 vertices. Its compressed geometry is `bootstrap/16381-pune-klbg.geojson.gz`, with source attribution retained. No straight station-to-station line was substituted.
+
+Restore now upserts this corridor at priority 0 alongside 12629 YPR–Pune. Existing cells, request audits, account credits, completion states and page offsets are retained. Shared boxes are not fetched twice just because two routes use them.
+
+Validation on a copy of the live checkpoint:
+
+| Corridor | Total boxes | Already complete before the new run |
+| --- | ---: | ---: |
+| 12629 YPR–Pune | 6,455 | 2,588 (40.09%) |
+| 16381 Pune–Kalaburagi | 2,507 | 293 (11.69%) |
+
+There are 293 shared boxes, all already complete at this snapshot. Unique prioritised boxes increase from 6,455 to 8,669. Of 2,214 newly prioritised boxes, 2,213 already existed as national jobs and one is newly added. The total queue becomes 484,608 boxes. All 73,730 cell records and credit history were preserved in the validation copy. `collector-state/status.json` now reports each priority route separately.
+
+These percentages describe searched rectangles, not railway kilometres or verified mobile coverage.

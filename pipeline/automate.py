@@ -55,10 +55,11 @@ def get(db,key,default='0'):
 
 def put(db,key,value):db.execute('INSERT OR REPLACE INTO meta VALUES(?,?)',(key,str(value)))
 
-def plan(path,geometry,priority_route,legacy_folder=None):
+def plan(path,geometry,priority_route,legacy_folder=None,additional_priority_routes=()):
     initialise(path)
     with closing(connect(path)) as db:
-        for priority,source in enumerate((priority_route,geometry)):
+        sources=[(0,priority_route),*((0,p) for p in additional_priority_routes),(1,geometry)]
+        for priority,source in sources:
             digest=hashlib.sha256(Path(source).read_bytes()).hexdigest()
             tag=f'plan-{priority}-{digest}-10km-grid1900-v1'
             if get(db,tag)=='1':continue
@@ -76,6 +77,19 @@ def plan(path,geometry,priority_route,legacy_folder=None):
                 budget=json.loads(ledger.read_text(encoding='utf-8'))
                 db.executemany('INSERT INTO credits(at,amount) VALUES(?,1)',((float(at),) for calls in budget.values() for at in calls))
             put(db,'legacy-imported',1);db.commit()
+
+
+def priority_progress(path,sources):
+    """Count each route independently; overlapping boxes are collected only once."""
+    with closing(connect(path)) as db:
+        jobs={row['id']:row['state'] for row in db.execute('SELECT id,state FROM jobs WHERE priority=0')}
+    result={}
+    for name,source in sources.items():
+        identities={identity for identity,_ in tiles(source,10)}
+        counts={state:sum(jobs.get(identity)==state for identity in identities) for state in ('complete','pending','retry','blocked')}
+        counts['missing']=sum(identity not in jobs for identity in identities)
+        result[name]=dict(totalAreas=len(identities),areas=counts,completedPercent=round(100*counts['complete']/len(identities),2))
+    return result
 
 def legacy_keys(folder=Path('.')):
     value=os.environ.get('OPENCELLID_API_KEYS_JSON','').strip()

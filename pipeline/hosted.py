@@ -2,7 +2,7 @@
 import argparse,gzip,hashlib,json,os,re,sqlite3,subprocess,tempfile,time,traceback
 from contextlib import closing
 from pathlib import Path
-from pipeline.automate import SCHEMA,BASE_TABLES,TABLES,accounts,connect,initialise as initialise_state,keys,status
+from pipeline.automate import SCHEMA,BASE_TABLES,TABLES,accounts,connect,initialise as initialise_state,keys,status,plan,priority_progress
 from pipeline import audit
 
 MAX_STATE=500_000_000
@@ -118,9 +118,14 @@ def restore(initialise=False):
             if not re.fullmatch(r'state-[0-9]+-[0-9]+-(reserved|finished)',tag):raise ValueError('Invalid checkpoint pointer.')
             gh('release','download',tag,'--pattern','collector.state.gz','--dir',tmp)
             unpack(Path(tmp)/'collector.state.gz',manifest,'data/collector.sqlite')
-    for name in ('railways.geojson','12629-ypr-pune.geojson'):
+    for name in ('railways.geojson','12629-ypr-pune.geojson','16381-pune-klbg.geojson'):
+        # Older test/recovery bundles need not contain the later priority route.
+        if name=='16381-pune-klbg.geojson' and not (Path('bootstrap')/(name+'.gz')).exists():continue
         with gzip.open(Path('bootstrap')/(name+'.gz'),'rb') as src:Path('data',name).write_bytes(src.read(32_000_001))
     initialise_state('data/collector.sqlite')
+    extra=Path('data/16381-pune-klbg.geojson')
+    if extra.exists():
+        plan('data/collector.sqlite','data/railways.geojson','data/12629-ypr-pune.geojson',additional_priority_routes=[extra])
 
 def publish_audits(path='data/collector.sqlite',output='output/audits',now=None):
     """Keep permanent daily files separately; prune only verified old archives locally."""
@@ -159,11 +164,14 @@ def checkpoint(phase):
     release=gh('release','view','collector-state',check=False)
     if release.returncode:gh('release','create','collector-state','--title','Collector progress','--notes','Durable checkpoint pointer. Do not delete or reset to bypass provider limits.','--prerelease','--latest=false')
     gh('release','upload','collector-state',str(pointer),'--clobber')
-    summary=status('data/collector.sqlite');status_path=Path('output/status.json');status_path.write_text(json.dumps(summary,indent=2)+'\n')
+    summary=status('data/collector.sqlite')
+    routes={name:Path('data')/filename for name,filename in [('12629 YPR–PUNE','12629-ypr-pune.geojson'),('16381 PUNE–KLBG','16381-pune-klbg.geojson')] if (Path('data')/filename).exists()}
+    if routes:summary['priorityRoutes']=priority_progress('data/collector.sqlite',routes)
+    status_path=Path('output/status.json');status_path.write_text(json.dumps(summary,indent=2)+'\n')
     gh('release','upload','collector-state',str(status_path),'--clobber')
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as output:
-            output.write(f"### Tower collection\n\n{summary['areas'].get('complete',0):,} of {summary['totalAreas']:,} areas searched; {summary['uniqueCells']:,} unique cell records.\n\nState: **{summary['state']}**. Credits available: **{summary['remainingCredits']}**. 10 km corridor; YPR–Pune first. Coverage remains partial; observation age may be unknown.\n")
+            output.write(f"### Tower collection\n\n{summary['areas'].get('complete',0):,} of {summary['totalAreas']:,} areas searched; {summary['uniqueCells']:,} unique cell records.\n\nState: **{summary['state']}**. Credits available: **{summary['remainingCredits']}**. 10 km corridor; YPR–Pune and Pune–Kalaburagi prioritised. Coverage remains partial; observation age may be unknown.\n")
     # Bounded storage. Keep at least 48 recent snapshots and the current pointer.
     for old,_ in state_releases()[48:]:
         if old!=tag:gh('release','delete',old,'--cleanup-tag','--yes')

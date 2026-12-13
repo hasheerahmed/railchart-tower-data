@@ -46,7 +46,7 @@ The user confirmed that these are **20 different OpenCellID accounts**. This set
 4. Add all 20 lines and click **Add secret**. If the secret already exists, edit its value instead. Never create a public repository file containing tokens or paste them into chat.
 5. The next hourly run automatically uses the configured accounts. For an immediate run, open [Actions](https://github.com/hasheerahmed/railchart-tower-data/actions) → **Collect railway cell data → Run workflow**, leaving **initialise unticked**.
 
-For a short account connection check, choose **3** under `requests_per_account`; choose **45** for a normal manual batch. The scheduled hourly batches always default to 45. All choices still respect each owner's remaining budget/cooldown and the global request pacing.
+For a short account connection check, choose **3** under `requests_per_account`; choose **45** for a normal manual batch. Scheduled and continued normal batches default to 45. Three- and ten-request connection checks never continue automatically. All choices still respect each owner's remaining budget/cooldown and the global request pacing.
 
 This new multiline secret takes precedence over the earlier single-key/JSON setting. Each token is shown only as an account alias in reports. A persistent credential-to-owner registry prevents reordering or repeating a known key from resetting its allowance. Replacing an owner's key requires preserving that owner's identity/budget; do not represent two keys from the same owner as two separate contributors.
 
@@ -54,13 +54,13 @@ The GitHub multiline secret now contains 20 working accounts, verified on 11 Dec
 
 ## Pacing and daily limits
 
-- Hourly schedule: minute `23` UTC, approximately **XX:53 IST**. GitHub can delay scheduled starts.
+- Successful normal batches dispatch a successor while unfinished areas and usable allowance remain. Recovery cron wake-ups use minutes `17,47` UTC (**XX:47 and XX:17 IST**). Continuations stop after 32 successors, zero progress, no due unfinished work, exhausted allowance, or cooldown. No runner sleeps waiting for the next hour. [Scheduling diagnosis](AUTOMATION-RELIABILITY.md).
 - Each run reserves **up to 45 credits per account**, clipped by that account's remaining rolling 24-hour allowance. With 20 accounts, that is up to 900 requests in a run, not 20,000 at once.
 - Requests are sequential, with at least **0.5 seconds between starts globally**. Account selection rotates fairly. Worker runtime is bounded to 15 minutes; the job timeout is 40 minutes.
 - Each account has its own **1,000-credit rolling 24-hour ceiling**. With 20 separate permitted account allowances the combined ceiling is 20,000, not a guarantee that exactly 20,000 will be sent every day. Other account usage, outages, slow responses, interrupted batches and GitHub delays reduce the actual total.
 - Failed attempts and retries consume credits. A provider quota refusal pauses that owner for at least 24 hours or the longer `Retry-After`; it does not try another key belonging to the same owner. Other owners can continue. Invalid keys, access restrictions and provider/network errors are tracked separately.
 - Credits are reserved in the remote checkpoint before calls begin. Unused reserved credits remain charged conservatively for 24 hours, so a hard crash cannot spend the same allowance twice.
-- Unvisited/unfinished areas are processed before old completed-area refreshes, so pilot refreshes cannot indefinitely starve the first national pass.
+- Unvisited/unfinished areas are processed before old completed-area refreshes. Both 12629 YPR–Pune and 16381 Pune–Kalaburagi have priority 0, with shared boxes deduplicated.
 
 The 20-account pool is active. Its [bounded connection test](https://github.com/hasheerahmed/railchart-tower-data/actions/runs/48639081893) completed successfully: 60 HTTP-200 successful responses across all 20 accounts, with no failed requests in that run. No new initialisation is needed and saving the secret does not start a second concurrent collector; the workflow's concurrency group serialises runs.
 
