@@ -1,11 +1,10 @@
 import io,json,tempfile,unittest
 from contextlib import closing,redirect_stdout
-from datetime import datetime,timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from pipeline.automate import initialise,connect,plan,put,reserve,status,priority_progress
-from pipeline.continuation import decision,start_next,needs_atlas,MAX_DEPTH
+from pipeline.continuation import collector_source,decision,start_next,needs_atlas,refresh_atlas,MAX_DEPTH
 from pipeline.grid import tiles
 
 
@@ -42,13 +41,60 @@ class ContinuationTests(unittest.TestCase):
         with patch.dict('os.environ',{'GITHUB_REPOSITORY':'example/towers'}),patch('pipeline.continuation.gh',side_effect=fake),redirect_stdout(io.StringIO()):
             self.assertTrue(start_next(self.path,'1-1',2,45,self.now))
         self.assertEqual(sent,[{'ref':'main','inputs':{'initialise':False,'requests_per_account':'45','continue_collection':True,'continuation_depth':'3'}}])
-    def test_daily_atlas_refresh_does_not_depend_on_a_particular_cron_hour(self):
-        now=datetime(2026,12,13,6,tzinfo=timezone.utc).timestamp()
-        self.assertTrue(needs_atlas(None,now))
-        self.assertTrue(needs_atlas({'builtAt':'2026-12-12T12:00:00Z'},now))
-        self.assertFalse(needs_atlas({'builtAt':'2026-12-13T01:00:00Z'},now))
-        self.assertTrue(needs_atlas({'builtAt':'2026-12-13T01:00:00Z'},now,True))
-        with self.assertRaises(ValueError):needs_atlas({'builtAt':'2026-12-13T01:00:00'},now)
+    def test_same_day_new_and_corrected_cells_refresh_but_quota_changes_do_not(self):
+        geo=self.folder/'rail.json';geo.write_text('{"type":"LineString","coordinates":[[77,13],[77.1,13]]}')
+        row=['LTE',404,1,1,2,0,77.05,13.01,1000,1,1,0,0,0]
+        with closing(connect(self.path)) as db:
+            db.execute('INSERT INTO cells VALUES(?,?)',('LTE:404:1:1:2',json.dumps(row)));db.commit()
+        source=collector_source(self.path,geo)
+        meta=dict(builtAt='2026-12-14T01:00:00Z',collectorSha256=source['sha256'],collectorCellCount=source['cellCount'])
+        self.assertFalse(needs_atlas(meta,source))
+        self.assertTrue(needs_atlas(None,source))
+        self.assertTrue(needs_atlas({'builtAt':meta['builtAt']},source))
+        self.assertTrue(needs_atlas(meta,source,True))
+        with closing(connect(self.path)) as db:
+            put(db,'cooldown',999999);db.commit()
+        self.assertEqual(collector_source(self.path,geo),source)
+        row[6]=77.06
+        with closing(connect(self.path)) as db:
+            db.execute('UPDATE cells SET row_json=?',(json.dumps(row),));db.commit()
+        corrected=collector_source(self.path,geo)
+        self.assertEqual(corrected['cellCount'],source['cellCount'])
+        self.assertTrue(needs_atlas(meta,corrected))
+        with closing(connect(self.path)) as db:
+            row[4]=3;db.execute('INSERT INTO cells VALUES(?,?)',('LTE:404:1:1:3',json.dumps(row)));db.commit()
+        added=collector_source(self.path,geo);self.assertEqual(added['cellCount'],2);self.assertTrue(needs_atlas(meta,added))
+        geo.write_text('{"type":"LineString","coordinates":[[77,13],[77.2,13]]}')
+        self.assertNotEqual(collector_source(self.path,geo)['sha256'],added['sha256'])
+    def test_refresh_builds_from_all_saved_cells_and_records_source_inside_database(self):
+        from contextlib import chdir
+        import sqlite3
+        geo=self.folder/'rail.json';geo.write_text('{"type":"LineString","coordinates":[[77,13],[77.1,13]]}')
+        with closing(connect(self.path)) as db:
+            for cell in (2,3):
+                row=['LTE',404,1,1,cell,0,77.05,13.01,1000,1,1,0,0,0]
+                db.execute('INSERT INTO cells VALUES(?,?)',(f'LTE:404:1:1:{cell}',json.dumps(row)))
+            db.commit()
+        source=collector_source(self.path,geo)
+        with chdir(self.folder),patch('pipeline.continuation.atlas_due',return_value=True),patch('pipeline.hosted.publish') as publish,redirect_stdout(io.StringIO()):
+            self.assertTrue(refresh_atlas(path=self.path,geometry=geo))
+            publish.assert_called_once()
+        manifest=json.loads((self.folder/'output/manifest.json').read_text())
+        self.assertEqual(manifest['cellCount'],2);self.assertEqual(manifest['collectorCellCount'],2)
+        self.assertEqual(manifest['collectorSha256'],source['sha256'])
+        with closing(sqlite3.connect(self.folder/'output/towers.db')) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM cells').fetchone()[0],2)
+            self.assertEqual(json.loads(db.execute("SELECT value FROM metadata WHERE key='collectorSha256'").fetchone()[0]),source['sha256'])
+        with patch('pipeline.continuation.atlas_due',return_value=False),patch('pipeline.hosted.publish') as publish,redirect_stdout(io.StringIO()):
+            self.assertFalse(refresh_atlas(path=self.path,geometry=geo));publish.assert_not_called()
+    def test_failed_release_upload_does_not_advance_the_app_pointer(self):
+        from contextlib import chdir
+        from pipeline.hosted import publish
+        out=self.folder/'output';out.mkdir();(out/'manifest.json').write_text('{"version":"fixture"}')
+        with chdir(self.folder),patch('pipeline.hosted.gh',side_effect=RuntimeError('upload failed')) as gh:
+            with self.assertRaises(RuntimeError):publish()
+        self.assertEqual(gh.call_count,1)
+        self.assertEqual(gh.call_args.args[:2],('release','create'))
     def test_adding_route_promotes_shared_boxes_without_resetting_progress_or_credits(self):
         def geometry(name,coords):
             path=self.folder/name;path.write_text(json.dumps({'type':'FeatureCollection','features':[{'geometry':{'type':'LineString','coordinates':coords}}]}));return path

@@ -82,16 +82,9 @@ jobs:
         if: always() && steps.reserved.outcome == 'success'
         id: saved
         run: python -m pipeline.hosted checkpoint --phase finished
-      - name: Check whether the published atlas needs a daily refresh
-        if: steps.saved.outcome == 'success'
-        id: atlas_due
+      - name: Publish changed collected data as a validated 10 km offline atlas
+        if: always() && steps.saved.outcome == 'success'
         run: python -m pipeline.continuation atlas
-      - name: Build and publish a validated 10 km offline atlas
-        if: steps.saved.outcome == 'success' && steps.atlas_due.outputs.needed == 'true'
-        run: |
-          python -m pipeline.automate export
-          python pipeline/build.py --geometry data/railways.geojson --csv data/opencellid-india.csv.gz --radius-km 10 --source-name 'OpenCellID railway corridor collection (partial)' --source-license CC-BY-SA-4.0
-          python -m pipeline.hosted publish
       - name: Record a daily public progress summary
         if: always() && steps.saved.outcome == 'success'
         run: |

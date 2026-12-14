@@ -1,7 +1,6 @@
 """Bounded batch continuation when GitHub's best-effort cron misses events."""
-import argparse,json,os,re,tempfile,time,traceback
+import argparse,hashlib,json,os,re,sqlite3,tempfile,time,traceback
 from contextlib import closing
-from datetime import datetime,timezone
 from pathlib import Path
 from pipeline.automate import connect,status
 from pipeline.hosted import gh
@@ -49,15 +48,23 @@ def dispatch_batch(depth=0):
             raise RuntimeError('Successor dispatch HTTP '+(match.group(1) if match else 'unknown'))
 
 
-def needs_atlas(meta,now=None,force=False):
+def collector_source(path='data/collector.sqlite',geometry='data/railways.geojson'):
+    """Fingerprint cell contents, not quota/audit changes or the calendar date."""
+    digest=hashlib.sha256(b'railchart-atlas-10km-builder-v1\n')
+    digest.update(Path(geometry).read_bytes());digest.update(b'\n')
+    count=0
+    with closing(sqlite3.connect(f'{Path(path).resolve().as_uri()}?mode=ro',uri=True)) as db:
+        for key,row in db.execute('SELECT key,row_json FROM cells ORDER BY key'):
+            digest.update(json.dumps([key,json.loads(row)],separators=(',',':')).encode());digest.update(b'\n');count+=1
+    return dict(sha256=digest.hexdigest(),cellCount=count)
+
+
+def needs_atlas(meta,source,force=False):
     if force or meta is None:return True
-    built=datetime.fromisoformat(meta['builtAt'].replace('Z','+00:00'))
-    if built.tzinfo is None:raise ValueError('Atlas timestamp needs a timezone.')
-    current=datetime.fromtimestamp(time.time() if now is None else now,timezone.utc)
-    return built.astimezone(timezone.utc).date()<current.date()
+    return meta.get('collectorSha256')!=source['sha256'] or meta.get('collectorCellCount')!=source['cellCount']
 
 
-def atlas_due(force=False):
+def atlas_due(source,force=False):
     repo=os.environ['GITHUB_REPOSITORY']
     release=gh('api',f'repos/{repo}/releases/tags/latest',check=False)
     if release.returncode:
@@ -65,19 +72,35 @@ def atlas_due(force=False):
         return True
     with tempfile.TemporaryDirectory() as folder:
         gh('release','download','latest','--pattern','latest.json','--dir',folder)
-        return needs_atlas(json.loads((Path(folder)/'latest.json').read_text()),force=force)
+        return needs_atlas(json.loads((Path(folder)/'latest.json').read_text()),source,force)
+
+
+def refresh_atlas(force=False,path='data/collector.sqlite',geometry='data/railways.geojson',output='output'):
+    if Path(output)!=Path('output'):raise ValueError('Hosted publication requires the standard output directory.')
+    source=collector_source(path,geometry)
+    if not atlas_due(source,force):
+        print('Atlas is current; collected cell data and railway geometry are unchanged.');return False
+    from pipeline.automate import export
+    from pipeline.build import build
+    from pipeline.hosted import publish
+    csv_path=Path(output)/'collected-cells.csv.gz';csv_path.parent.mkdir(parents=True,exist_ok=True)
+    export(path,csv_path)
+    result=build([csv_path],geometry,output,radius_km=10,source_name='OpenCellID railway corridor collection (partial)',source_license='CC-BY-SA-4.0',collector_source=source)
+    # The publisher uses the workflow's output directory and advances latest only after upload succeeds.
+    publish()
+    print(json.dumps(dict(publishedVersion=result['version'],collectedCells=source['cellCount'],publishedCells=result['cellCount'],bytes=result['bytes'],collectorSha256=source['sha256'])))
+    if destination:=os.environ.get('GITHUB_STEP_SUMMARY'):
+        with open(destination,'a',encoding='utf-8') as summary:
+            summary.write(f"### Published tower database\n\nVersion: **{result['version']}**. Collected: **{source['cellCount']:,}** cell records; retained in the validated 10 km atlas: **{result['cellCount']:,}**.\n\nThe app discovery pointer is `latest/latest.json`. Unchanged data is not rebuilt.\n")
+    return True
 
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('command',choices=('next','atlas'));args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('command',choices=('next','atlas'));parser.add_argument('--force',action='store_true');args=parser.parse_args()
     try:
         depth=int(os.environ.get('CONTINUATION_DEPTH','0'))
         if args.command=='next':start_next('data/collector.sqlite',os.environ['RUN_ID'],depth,int(os.environ.get('REQUESTS_PER_ACCOUNT','45')))
-        else:
-            due=atlas_due(force=os.environ.get('GITHUB_EVENT_NAME')=='workflow_dispatch' and depth==0)
-            if destination:=os.environ.get('GITHUB_OUTPUT'):
-                with open(destination,'a',encoding='utf-8') as output:output.write('needed='+str(due).lower()+'\n')
-            print('Atlas build needed:',due)
+        else:refresh_atlas(force=args.force)
     except Exception as error:
         frame=traceback.extract_tb(error.__traceback__)[-1]
         code=re.search(r'Successor dispatch HTTP (\d{3}|unknown)',str(error))

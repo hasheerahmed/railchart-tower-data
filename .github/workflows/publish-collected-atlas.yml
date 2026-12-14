@@ -1,0 +1,29 @@
+name: Publish saved tower data
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7 0 * * *' # Daily recovery publication; normal batches publish their own changes.
+permissions:
+  contents: write
+concurrency:
+  group: tower-atlas
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Test publication and data-change detection
+        run: python -m unittest tests.test_builder tests.test_continuation
+      - name: Restore the latest durable checkpoint without collecting or reserving credits
+        run: python -m pipeline.hosted restore
+      - name: Build and publish all changed saved cell data
+        run: python -m pipeline.continuation atlas

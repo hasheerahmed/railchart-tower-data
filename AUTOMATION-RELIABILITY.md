@@ -12,7 +12,7 @@ The demonstrated failure is **delivery of scheduled triggers before collection s
 - Recovery cron was refreshed to `17,47 * * * *`, rather than relying on one hourly trigger. This also refreshes the schedule's associated actor to the current authenticated committer. GitHub still cannot guarantee delivery.
 - Calls remain sequential, at least 0.5 seconds between starts, with at most 45 reserved credits per account per batch and a 15-minute collection deadline. Shared concurrency prevents overlapping collectors.
 - Each continuation restores the checkpoint and preserves every owner's rolling 1,000-credit allowance. A chain stops after 32 successors, exhausted allowance/cooldown, no successful progress, no due unfinished areas, or workflow failure. Three/ten-request checks never continue. No runner sleeps waiting for another hour.
-- Atlas freshness is checked against its actual published UTC build date. A missed run at a particular hour no longer postpones the daily build. Continued batches do not repeatedly rebuild the same day's atlas.
+- After every saved batch, atlas freshness is checked against a SHA-256 fingerprint of all saved cell contents and the railway geometry. Newly collected or corrected records trigger publication even on the same day. Quota/audit-only changes do not rebuild unchanged data. The separate **Publish saved tower data** workflow can repair publication without spending OpenCellID credits and has a daily recovery wake-up at 05:37 IST.
 
 ## Added 16381 Pune–Kalaburagi
 

@@ -47,7 +47,9 @@ The app resolves those candidates against its selected saved journey, caches the
 
 Output: `towers.db`, `towers.db.gz`, `manifest.json`. Publishing creates immutable `atlas-VERSION` Releases, then updates `latest/latest.json`. The file contains a hash, compressed/uncompressed sizes, schema, version and provenance. The Android app bounds downloads, checks hashes and SQLite integrity, and swaps files while preserving the previous usable database. Hashes protect download consistency; trust still rests on the configured HTTPS repository and its write access.
 
-The workflow is scheduled at 08:15 IST (02:45 UTC); GitHub can delay/disable scheduled jobs. No free service is promised permanent availability or unlimited resources. Download each device's database only when the version changes; the app checks at most every four hours automatically. Database size is measured, not promised to be 5–15 MB.
+The collector publishes changed saved data after every batch, including multiple batches on the same day. The manifest records `collectorCellCount` and `collectorSha256` so publication can detect corrected coordinates even if the record count is unchanged. Unchanged cell data/geometry is skipped. **Actions → Publish saved tower data → Run workflow** rebuilds from the latest checkpoint without API tokens, quota reservations or OpenCellID requests; a daily 05:37 IST recovery run checks the same publication path. The 10 km spatial/identity checks still apply, so the published record count can be lower than the raw collected count.
+
+Collector recovery wake-ups use minutes 17 and 47 UTC, and successful normal batches dispatch their successor. GitHub can delay/disable scheduled jobs. No free service is promised permanent availability or unlimited resources. Download each device's database only when the version changes; the app checks at most every four hours automatically. Database size is measured, not promised to be 5–15 MB.
 
 ## Crowdsourced observations and privacy
 

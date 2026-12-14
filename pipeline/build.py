@@ -68,7 +68,7 @@ def schema(db):
     CREATE TABLE coverage(cell_key TEXT NOT NULL,lat REAL NOT NULL,lng REAL NOT NULL,accuracy_m REAL NOT NULL,samples INTEGER NOT NULL,contributors INTEGER NOT NULL,seen_day TEXT NOT NULL,PRIMARY KEY(cell_key,lat,lng)) WITHOUT ROWID;
     CREATE INDEX cells_bbox ON cells(lat,lng);''')
 
-def build(csv_paths,geometry,output,coverage=(),radius_km=20,source_name='OpenCellID',source_license='CC-BY-SA-4.0',test_only=False):
+def build(csv_paths,geometry,output,coverage=(),radius_km=20,source_name='OpenCellID',source_license='CC-BY-SA-4.0',test_only=False,collector_source=None):
     if not 1<=radius_km<=20:raise ValueError('Corridor must be between 1 and 20 km.')
     if source_license not in ('CC-BY-SA-4.0','CC0-1.0','RailChart-opt-in-aggregates') and not test_only:raise ValueError('A verified redistribution licence is required.')
     tracks=Tracks(geometry);output=Path(output);output.mkdir(parents=True,exist_ok=True)
@@ -99,6 +99,8 @@ def build(csv_paths,geometry,output,coverage=(),radius_km=20,source_name='OpenCe
         cells=db.execute('SELECT count(*) FROM cells').fetchone()[0];cover=db.execute('SELECT count(*) FROM coverage').fetchone()[0]
         if not cells and not cover:raise ValueError('No usable Indian tower/coverage records. Existing published release must be retained.')
         metadata={'schema':SCHEMA,'version':stamp,'builtAt':datetime.now(timezone.utc).isoformat(),'corridorKm':radius_km,'cellCount':cells,'coverageCount':cover,'source':source_name,'sourceLicense':'CC-BY-SA-4.0' if source_license=='RailChart-opt-in-aggregates' else source_license,'sourceLastSeen':last_seen,'testOnly':test_only,'geometryAttribution':'© OpenStreetMap contributors, ODbL 1.0','cellAttribution':'OpenCellID contributors, CC BY-SA 4.0' if source_license=='CC-BY-SA-4.0' else source_name}
+        if collector_source:
+            metadata.update(collectorSha256=collector_source['sha256'],collectorCellCount=collector_source['cellCount'])
         db.executemany('INSERT INTO metadata VALUES(?,?)',[(k,json.dumps(v)) for k,v in metadata.items()]);db.commit()
         if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Database integrity check failed.')
         db.execute('VACUUM');db.close();db=None
