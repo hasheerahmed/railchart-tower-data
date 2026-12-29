@@ -1,187 +1,188 @@
 {
   "schema": 2,
-  "state": "collecting",
+  "state": "quota_cooldown",
   "areas": {
-    "complete": 173850,
-    "pending": 310758
+    "complete": 178986,
+    "pending": 305611,
+    "retry": 11
   },
   "totalAreas": 484608,
   "priorityAreas": 8669,
-  "uniqueCells": 1134028,
-  "reservedCreditsLast24h": 900,
-  "remainingCredits": 19100,
+  "uniqueCells": 1249744,
+  "reservedCreditsLast24h": 6885,
+  "remainingCredits": 13115,
   "activeAccounts": 20,
   "perAccount": [
     {
       "id": "a_d7820316ad276b63",
       "label": "Account 01",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475462.6160622
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 315,
+      "remainingCredits": 685,
+      "resumeAfter": 1798609806.94909
     },
     {
       "id": "a_6926b1c544d83cc9",
       "label": "Account 02",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798479194.7370682
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 315,
+      "remainingCredits": 685,
+      "resumeAfter": 1798609807.4502163
     },
     {
       "id": "a_c6ea59c6f25c5142",
       "label": "Account 03",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475463.607746
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 360,
+      "remainingCredits": 640,
+      "resumeAfter": 1798611603.7439637
     },
     {
       "id": "a_81842c6e9e90ad7c",
       "label": "Account 04",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475464.0968432
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 315,
+      "remainingCredits": 685,
+      "resumeAfter": 1798609868.4626718
     },
     {
       "id": "a_08a193cbdcf04363",
       "label": "Account 05",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475464.6245923
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 315,
+      "remainingCredits": 685,
+      "resumeAfter": 1798609808.956252
     },
     {
       "id": "a_d64a6d8f144219a6",
       "label": "Account 06",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475347.042706
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 315,
+      "remainingCredits": 685,
+      "resumeAfter": 1798609868.969122
     },
     {
       "id": "a_3b130aaa7b66cee0",
       "label": "Account 07",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475465.1198378
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 360,
+      "remainingCredits": 640,
+      "resumeAfter": 1798611604.2447755
     },
     {
       "id": "a_e980b363040c7c3e",
       "label": "Account 08",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475465.6128545
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 360,
+      "remainingCredits": 640,
+      "resumeAfter": 1798611604.7746077
     },
     {
       "id": "a_a44e4923426a6b8d",
       "label": "Account 09",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798452182.4336839
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 360,
+      "remainingCredits": 640,
+      "resumeAfter": 1798611605.2491047
     },
     {
       "id": "a_5a3276a185999e59",
       "label": "Account 10",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475348.5754843
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 405,
+      "remainingCredits": 595,
+      "resumeAfter": 1798625056.2829683
     },
     {
       "id": "a_93ccd24c3a7cfd53",
       "label": "Account 11",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475466.1025553
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 360,
+      "remainingCredits": 640,
+      "resumeAfter": 1798611606.2502592
     },
     {
       "id": "a_fbf139d3f0e1fca8",
       "label": "Account 12",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475466.6196954
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 360,
+      "remainingCredits": 640,
+      "resumeAfter": 1798611606.7461796
     },
     {
       "id": "a_aff11ad058902d2d",
       "label": "Account 13",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475467.135131
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 360,
+      "remainingCredits": 640,
+      "resumeAfter": 1798611607.2680328
     },
     {
       "id": "a_e6969fd0c2639051",
       "label": "Account 14",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475342.0443552
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 315,
+      "remainingCredits": 685,
+      "resumeAfter": 1798609921.979871
     },
     {
       "id": "a_19d9ad118dc1766f",
       "label": "Account 15",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475291.0592866
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 360,
+      "remainingCredits": 640,
+      "resumeAfter": 1798611607.7476435
     },
     {
       "id": "a_019307acf0473d0a",
       "label": "Account 16",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475467.600961
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 360,
+      "remainingCredits": 640,
+      "resumeAfter": 1798611602.252061
     },
     {
       "id": "a_9bcb3c65ecc23d02",
       "label": "Account 17",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798452186.4117897
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 315,
+      "remainingCredits": 685,
+      "resumeAfter": 1798609923.472511
     },
     {
       "id": "a_290affb12e4f8543",
       "label": "Account 18",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475343.0438895
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 360,
+      "remainingCredits": 640,
+      "resumeAfter": 1798611602.7618048
     },
     {
       "id": "a_ff9dca15ea31a843",
       "label": "Account 19",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475468.1288009
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 360,
+      "remainingCredits": 640,
+      "resumeAfter": 1798611603.2433746
     },
     {
       "id": "a_15b328f05d33703b",
       "label": "Account 20",
-      "state": "collecting",
-      "reservedCreditsLast24h": 45,
-      "remainingCredits": 955,
-      "resumeAfter": 1798475468.6132214
+      "state": "quota_cooldown",
+      "reservedCreditsLast24h": 315,
+      "remainingCredits": 685,
+      "resumeAfter": 1798609867.466156
     }
   ],
   "perAccountDailyLimit": 1000,
-  "availableCredits": 19100,
-  "resumeAfter": null,
+  "availableCredits": 0,
+  "resumeAfter": 1798609806.94909,
   "auditStartedAt": 1796932030.5374682,
-  "retainedRequestAudits": 82373,
+  "retainedRequestAudits": 69492,
   "corridorKm": 10,
   "coverageComplete": false,
   "observationAge": "Unknown when provider timestamps are absent",
-  "lastSuccessfulRequest": 1798485292.6186047,
+  "lastSuccessfulRequest": 1798525224.2737713,
   "priorityRoutes": {
     "12629 YPR\u2013PUNE": {
       "totalAreas": 6455,
@@ -206,5 +207,5 @@
       "completedPercent": 100.0
     }
   },
-  "day": "2026-12-29"
+  "day": "2026-12-30"
 }
